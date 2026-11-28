@@ -45,7 +45,7 @@ function run(input) {
     const brief = path.join(input.cwd || process.cwd(), 'PROJECT_BRIEF.md');
     let ctx = 'LEANFLOW active.';
     if (fs.existsSync(brief)) {
-      const text = fs.readFileSync(brief, 'utf8');
+      const text = fs.readFileSync(brief, 'utf8').replace(/\r\n/g, '\n');
       const lines = text.split('\n').length;
       const notes = [];
       if (lines > BRIEF_LINE_BUDGET) notes.push(`brief is ${lines} lines (budget ${BRIEF_LINE_BUDGET}): condense it at the next update`);

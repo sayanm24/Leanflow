@@ -18,7 +18,7 @@ check(fs.existsSync(path.join(root, 'hooks/leanflow-hook.js')), 'hook script exi
 
 for (const d of fs.readdirSync(path.join(root, 'skills'))) {
   const f = path.join(root, 'skills', d, 'SKILL.md');
-  const text = fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : '';
+  const text = fs.existsSync(f) ? fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n') : '';
   check(/^---\n[\s\S]*?name:\s*\S+[\s\S]*?description:\s*\S+[\s\S]*?\n---/.test(text), `skills/${d}/SKILL.md has name + description`);
 }
 process.exit(ok ? 0 : 1);
