@@ -1,0 +1,11 @@
+{
+  "name": "leanflow",
+  "owner": { "name": "Sayan Mahata" },
+  "plugins": [
+    {
+      "name": "leanflow",
+      "source": "./",
+      "description": "Same quality, less time and fewer tokens: no-waste rules, adaptive depth, project brief, auto handoff, and enforcement hooks."
+    }
+  ]
+}
