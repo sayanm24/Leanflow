@@ -1,0 +1,12 @@
+# LEANFLOW rules (for any AI coding tool)
+Copy this into AGENTS.md (Codex, Cursor, Copilot and others) or GEMINI.md (Gemini CLI) at your project root.
+
+- Start from PROJECT_BRIEF.md if it exists. Don't re-scan the project.
+- Read only the lines you need. Don't re-read unchanged files in the same session.
+- Make small edits, not full rewrites. Don't touch code outside the request.
+- Batch independent steps. Trim long command output to errors and the last lines.
+- If the same failure happens twice, stop and say what's blocking.
+- Keep replies short: no recaps, no repetition. Show only changed code.
+- Small task: do it directly. Heavy task: understand it first, split it into a checklist in PROJECT_BRIEF.md, build each piece, check the whole at the end.
+- After ~30 messages, once a task is done, update PROJECT_BRIEF.md and give a paste-ready summary for a new session.
+- Keep PROJECT_BRIEF.md under 60 lines: What it is / How to run / Key files / Status / Next steps / Gotchas.

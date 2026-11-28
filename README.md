@@ -2,50 +2,92 @@
 
 # LEANFLOW ⚡
 
-**Same quality, less time, fewer tokens. For Claude and Claude Code.**
+**Same quality, less time, fewer tokens, for Claude and Claude Code.**
 
-![version](https://img.shields.io/badge/version-0.2.0-blue) ![license](https://img.shields.io/badge/license-MIT-green) ![Claude app](https://img.shields.io/badge/Claude-app%20plugin-orange) ![Claude Code](https://img.shields.io/badge/Claude%20Code-plugin%20%2B%20hooks-purple) ![node](https://img.shields.io/badge/hooks-Node.js-339933)
+[![test](https://github.com/sayanm24/Leanflow/actions/workflows/test.yml/badge.svg)](https://github.com/sayanm24/Leanflow/actions/workflows/test.yml)
+![version](https://img.shields.io/badge/version-0.3.0-blue)
+![license](https://img.shields.io/badge/license-MIT-green)
+![Claude app](https://img.shields.io/badge/Claude-app%20plugin-orange)
+![Claude Code](https://img.shields.io/badge/Claude%20Code-plugin%20%2B%20hooks-purple)
+![platforms](https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-tested-lightgrey)
+
+[Quickstart](#quickstart) · [Features](#features) · [How it works](#how-it-works) · [Hooks](#hooks-claude-code) · [Any AI](#use-with-any-ai) · [Limits](#what-leanflow-cant-do) · [Roadmap](#roadmap)
 
 </div>
 
 ---
 
-LEANFLOW is "no waste", not "less thinking". It cuts the tokens Claude burns on re-reading, rewriting, repeating and over-long chats, and it still goes deep when a task needs it.
-
-## Why LEANFLOW?
-In a long AI chat, most of the cost isn't your questions. It's the conversation being re-processed on every message, files being re-read, and whole files being rewritten for one-line changes. LEANFLOW targets exactly that waste.
-
-## Features
-| Feature | What it does |
-|---|---|
-| **No-waste rules** | No re-reading unchanged files, small edits instead of rewrites, batched steps, trimmed logs |
-| **Plan-then-search research** | Decides which facts are needed first, then runs only those searches |
-| **Short replies** | No recaps, no repetition unless you say `explain more` |
-| **Adaptive depth** | Small tasks are done lean right away. Heavy tasks use **plan deep, build lean**: split into a checklist, build each piece lean, final check |
-| **PROJECT_BRIEF.md** | A ~60-line project memory, so new chats start fast without re-scanning |
-| **Auto handoff** | Work chats hand off at ~30 messages (after a task, never mid-task); Q&A chats at ~15. You get a paste-ready summary and a token estimate |
-| **Hooks (Claude Code)** | Enforce the rules in code instead of relying on instructions alone (see below) |
-
-## Hooks: from promise to lock (Claude Code)
-| Hook | Event | What it enforces |
-|---|---|---|
-| Re-read guard | `PreToolUse` (Read) | Blocks re-reading a file range that hasn't changed since it was last read. A second identical try is allowed as an escape hatch. Resets on a new session or context compaction |
-| Brief loader | `SessionStart` | Injects `PROJECT_BRIEF.md` automatically, so Claude doesn't re-scan the project |
-| Handoff nudge | `UserPromptSubmit` | At 30 messages (then every 10), reminds Claude to hand off once the current task is done |
-
-The hooks need only Node.js, which Claude Code already requires, and they work on Windows, macOS and Linux. On any hook error they exit safely and never block Claude by mistake.
-Change the message limit with the `LEANFLOW_MSG_LIMIT` environment variable (default `30`).
-
-## Install
-### Claude app
-1. Download `leanflow.plugin` from [Releases](../../releases).
-2. Open it in a Claude chat and press **Install**.
-
-### Claude Code
+## Quickstart
+**Claude Code**
 ```
-/plugin marketplace add sayanm24/leanflow
+/plugin marketplace add sayanm24/Leanflow
 /plugin install leanflow@leanflow
 ```
+Restart Claude Code. That's it: LEANFLOW runs automatically.
+
+**Claude app:** download `leanflow.plugin` from [Releases](https://github.com/sayanm24/Leanflow/releases), open it in a chat, and press **Install**.
+
+**Any other AI tool:** copy [`templates/AGENTS.md`](templates/AGENTS.md) into your project root.
+
+## Why LEANFLOW?
+In a long AI chat, most of the cost isn't your questions. It's the whole conversation being re-processed on every message, unchanged files being re-read, and whole files being rewritten for one-line changes. LEANFLOW targets exactly that waste.
+
+> **No waste, not less thinking.** Small tasks stay fast. Heavy tasks still get full depth.
+
+## Features
+| | Feature | What it does |
+|---|---|---|
+| 🧹 | **No-waste rules** | No re-reading unchanged files, small edits instead of rewrites, batched steps, trimmed logs |
+| 🔎 | **Plan-then-search** | Decides which facts are needed first, then runs only those searches |
+| ✂️ | **Short replies** | No recaps, no repetition unless you say `explain more` |
+| 🎚️ | **Adaptive depth** | Small tasks done lean right away; heavy tasks use **plan deep, build lean** |
+| 📋 | **PROJECT_BRIEF.md** | A ≤60-line project memory, so new chats start fast without re-scanning |
+| 🔁 | **Auto handoff** | Work chats at ~30 messages (after a task, never mid-task); Q&A chats at ~15 |
+| 🔒 | **Enforcement hooks** | Claude Code hooks turn the key rules from instructions into code |
+| 🩺 | **Brief health checks** | Flags a brief that's over its size budget or stale behind recent commits |
+| 🌍 | **Portable** | Skills for the Claude app and Claude Code, plus an `AGENTS.md` template for other AIs |
+
+## How it works
+```mermaid
+flowchart LR
+    A[New task] --> B{Small or heavy?}
+    B -- small --> C[Do it lean]
+    B -- heavy --> D[Deep: understand + split]
+    D --> E[Checklist in PROJECT_BRIEF.md]
+    E --> F[Build each piece lean]
+    F --> G[Final deep check]
+    C --> H{Chat past limit?}
+    G --> H
+    H -- yes --> I[Update brief + paste-ready handoff]
+    H -- no --> A
+    I --> J[Fresh chat starts from the brief]
+```
+
+### PROJECT_BRIEF.md
+Created once per project (`set up LEANFLOW brief`) and updated as work happens. Fixed sections, ≤60 lines:
+`What it is` · `How to run` · `Key files` · `Status (+ checklist)` · `Next steps` · `Gotchas`
+See [`examples/PROJECT_BRIEF.example.md`](examples/PROJECT_BRIEF.example.md).
+
+## Hooks (Claude Code)
+Instructions are a *promise*: a model usually follows them, but it can slip. Hooks are a *lock*: code that runs on every action.
+
+| Hook | Event | Enforces |
+|---|---|---|
+| **Re-read guard** | `PreToolUse` · Read | Blocks re-reading an unchanged file range. A second identical try is allowed, so Claude is never stuck. Resets on a new session or compaction |
+| **Brief loader** | `SessionStart` | Injects `PROJECT_BRIEF.md` automatically, and flags it if it's over 60 lines or 5+ commits behind |
+| **Handoff nudge** | `UserPromptSubmit` | At 30 messages, then every 10, reminds Claude to hand off once the current task is done |
+
+- Only Node.js is needed. No dependencies, and it's tested on Windows, macOS and Linux.
+- **Fail-safe:** on any error, the hook allows the action and never blocks you by mistake.
+- Set the message limit with `LEANFLOW_MSG_LIMIT` (default `30`).
+
+## Use with any AI
+| Tool | How |
+|---|---|
+| Claude Code | Plugin + hooks (full LEANFLOW) |
+| Claude app | Plugin (skills; hook support depends on the app) |
+| Codex, Cursor, Copilot, others | Copy `templates/AGENTS.md` to `AGENTS.md` |
+| Gemini CLI | Copy `templates/AGENTS.md` to `GEMINI.md` |
 
 ## Commands
 | Say | Effect |
@@ -57,17 +99,39 @@ Change the message limit with the `LEANFLOW_MSG_LIMIT` environment variable (def
 | `handoff` | Wrap up now with a paste-ready summary |
 | `/explain-usage` | Exact token breakdown (Claude app) |
 
+### Dev tools
+```
+node scripts/validate.js            # check plugin structure
+node scripts/measure.js <project>   # brief size + token estimate
+node --test test/hook.test.js       # run hook tests
+```
+
+## What LEANFLOW can't do
+Being honest about limits:
+- **It can't stop context re-processing.** Every message re-sends the conversation; LEANFLOW reduces how much there is (shorter chats, fewer reads), not the mechanism itself.
+- **Rules without hooks are guidance.** In the Claude app and other AIs, the model follows them most of the time, not always.
+- **No headline savings number yet.** Savings depend on how you work. Measured benchmarks are on the roadmap, and any number published will come with its method.
+- **The depth judgment can miss.** Use `go deep` or `keep it short` to override it.
+
 ## Repo layout
 ```
-.claude-plugin/   plugin.json + marketplace.json
-skills/           leanflow, leanflow-brief, leanflow-handoff (shared by the app and Claude Code)
-hooks/            hooks.json + leanflow-hook.js (Claude Code enforcement)
+.claude-plugin/   plugin.json · marketplace.json
+skills/           leanflow · leanflow-brief · leanflow-handoff
+hooks/            hooks.json · leanflow-hook.js
+templates/        AGENTS.md for other AI tools
+examples/         sample PROJECT_BRIEF.md
+scripts/          validate.js · measure.js
+test/             hook tests (node:test, CI on 3 OSes)
 ```
 
 ## Roadmap
 - [ ] Hook adapters for Codex CLI, Cursor and Cline
-- [ ] Log trimming for long build/test output
-- [ ] Measured before/after token benchmarks
+- [ ] Log trimming for long build and test output
+- [ ] Measured before/after benchmarks with a published method
+- [ ] `npx leanflow init` to set up a project in one command
+
+## Contributing
+PRs are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
-MIT © Sayan Mahata ([@sayanm24](https://github.com/sayanm24))
+MIT © [Sayan Mahata](https://github.com/sayanm24)

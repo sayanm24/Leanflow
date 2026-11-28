@@ -2,9 +2,12 @@
 // LEANFLOW hook for Claude Code. Modes: session-start | prompt | pre-read
 // Never blocks Claude on its own errors: any failure exits 0 (allow).
 const fs = require('fs'), path = require('path'), os = require('os');
+const { execSync } = require('child_process');
 const mode = process.argv[2];
 const MSG_LIMIT = parseInt(process.env.LEANFLOW_MSG_LIMIT || '30', 10);
-const BRIEF_MAX = 6000; // chars of PROJECT_BRIEF.md injected at session start
+const BRIEF_MAX = 6000;      // chars of PROJECT_BRIEF.md injected at session start
+const BRIEF_LINE_BUDGET = 60; // brief should stay under this many lines
+const STALE_COMMITS = 5;      // commits since the brief changed before it is flagged stale
 
 let raw = '';
 process.stdin.on('data', d => (raw += d)).on('end', () => {
@@ -23,6 +26,15 @@ const load = f => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch
 const save = (f, s) => fs.writeFileSync(f, JSON.stringify(s));
 const out = o => { process.stdout.write(JSON.stringify(o)); process.exit(0); };
 
+// Commits made after the brief file was last modified (0 if not a git repo or on any error).
+function commitsSince(file, cwd) {
+  try {
+    const since = new Date(fs.statSync(file).mtimeMs).toISOString();
+    const outp = execSync(`git log --since="${since}" --oneline`, { cwd, timeout: 2000, stdio: ['ignore', 'pipe', 'ignore'] });
+    return outp.toString().trim().split('\n').filter(Boolean).length;
+  } catch { return 0; }
+}
+
 function run(input) {
   const f = stateFile(input.session_id);
 
@@ -33,8 +45,14 @@ function run(input) {
     const brief = path.join(input.cwd || process.cwd(), 'PROJECT_BRIEF.md');
     let ctx = 'LEANFLOW active.';
     if (fs.existsSync(brief)) {
-      ctx += ' Project brief below; work from it instead of re-scanning the project:\n\n' +
-        fs.readFileSync(brief, 'utf8').slice(0, BRIEF_MAX);
+      const text = fs.readFileSync(brief, 'utf8');
+      const lines = text.split('\n').length;
+      const notes = [];
+      if (lines > BRIEF_LINE_BUDGET) notes.push(`brief is ${lines} lines (budget ${BRIEF_LINE_BUDGET}): condense it at the next update`);
+      const stale = commitsSince(brief, input.cwd || process.cwd());
+      if (stale >= STALE_COMMITS) notes.push(`${stale} commits since the brief was updated: it may be stale, so verify key facts and refresh it`);
+      ctx += ' Project brief below; work from it instead of re-scanning the project:\n\n' + text.slice(0, BRIEF_MAX);
+      if (notes.length) ctx += '\n\nLEANFLOW notes: ' + notes.join('; ') + '.';
     } else {
       ctx += ' No PROJECT_BRIEF.md here yet; create one after the first meaningful work (leanflow-brief).';
     }

@@ -1,6 +1,6 @@
 {
   "name": "leanflow",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "LEANFLOW: same quality, less time and fewer tokens. No-waste rules, adaptive depth (plan deep, build lean), project brief, and automatic handoff.",
   "author": { "name": "Sayan Mahata" },
   "homepage": "https://github.com/sayanm24",
