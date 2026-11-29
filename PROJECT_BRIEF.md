@@ -6,7 +6,7 @@ Token-saving workflow for AI coding tools: no-waste rules, adaptive depth, PROJE
 ## How to run
 - Tests: `node scripts/validate.js && node --test test/hook.test.js` (18 tests, CI on Win/macOS/Linux)
 - Install: Claude Code `/plugin marketplace add sayanm24/Leanflow`; Codex `node codex/install.js <proj>`; Cursor `node cursor/install.js <proj>`
-- Release: bump `.claude-plugin/plugin.json` + CHANGELOG, then `git tag vX.Y.Z && git push --tags` (release.yml publishes notes + leanflow.plugin). Re-release an old tag: Actions > release > Run workflow.
+- Release: bump `.claude-plugin/plugin.json` + CHANGELOG, then `git tag vX.Y.Z && git push --tags` (release.yml publishes notes + leanflow.plugin). Or Actions > release > Run workflow (tag + optional commit; creates the tag).
 
 ## Key files
 - `hooks/leanflow-hook.js` — modes session-start | prompt | pre-read | pre-bash | reset; host arg claude|codex|cursor

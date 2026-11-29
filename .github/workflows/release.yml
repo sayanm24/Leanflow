@@ -4,7 +4,8 @@ on:
     tags: ['v*']
   workflow_dispatch:
     inputs:
-      tag: { description: 'Existing tag to release, e.g. v0.4.0', required: true }
+      tag: { description: 'Version tag, e.g. v0.4.0 (created if missing)', required: true }
+      target: { description: 'Commit to tag (default: latest main)', required: false }
 permissions:
   contents: write
 jobs:
@@ -15,7 +16,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
-        with: { ref: '${{ inputs.tag || github.ref }}' }
+        with: { ref: '${{ inputs.target || github.ref }}' }
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
       - run: node scripts/validate.js && node --test test/hook.test.js
@@ -23,4 +24,4 @@ jobs:
         run: awk -v v="## ${TAG#v}" '$0==v{f=1;next} /^## /{f=0} f' CHANGELOG.md > notes.md && test -s notes.md
       - name: Build leanflow.plugin (Claude app)
         run: zip -r leanflow.plugin .claude-plugin skills hooks README.md LICENSE
-      - run: gh release create "$TAG" leanflow.plugin --title "LEANFLOW $TAG" --notes-file notes.md --verify-tag
+      - run: gh release create "$TAG" leanflow.plugin --title "LEANFLOW $TAG" --notes-file notes.md --target "$(git rev-parse HEAD)"
