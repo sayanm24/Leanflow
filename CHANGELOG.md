@@ -1,4 +1,11 @@
 # Changelog
+## 4.3.1
+- **Context-size check:** the prompt hook reads the real context size from the transcript (not just message count). Past 150k tokens it nudges: short replies, subagents, `/compact` after the task
+- **Strict mode:** `LEANFLOW_STRICT=1` blocks new messages past 250k until the chat is compacted or cleared; ignores pre-compaction usage so it never blocks right after `/compact`
+- **Subagent rule:** exploration (finding code, reading 3+ files, broad searches) goes to a subagent that returns a short answer, keeping the main chat small
+- Docs: compacting earlier with Claude Code's auto-compact setting
+- Version jumps from 0.4.1 to 4.3.1 by choice
+- 5 new tests (19 total)
 ## 0.4.1
 - **Codex global install:** `node codex/install.js --global` puts the hooks in `~/.codex/hooks.json` and the rules in `~/.codex/AGENTS.md` (respects `$CODEX_HOME`), so LEANFLOW runs automatically in every Codex chat, not only when the skill is picked
 - Release workflow: pushing a `v*` tag publishes a GitHub release with changelog notes and `leanflow.plugin`

@@ -5,7 +5,7 @@
 **Same quality, less time, fewer tokens, for Claude, Claude Code and Codex.**
 
 [![test](https://github.com/sayanm24/Leanflow/actions/workflows/test.yml/badge.svg)](https://github.com/sayanm24/Leanflow/actions/workflows/test.yml)
-![version](https://img.shields.io/badge/version-0.4.0-blue)
+![version](https://img.shields.io/badge/version-4.3.1-blue)
 ![license](https://img.shields.io/badge/license-MIT-green)
 ![Claude app](https://img.shields.io/badge/Claude-app%20plugin-orange)
 ![Claude Code](https://img.shields.io/badge/Claude%20Code-plugin%20%2B%20hooks-purple)
@@ -89,6 +89,9 @@ Instructions are a *promise*: a model usually follows them, but it can slip. Hoo
 - One shared script (`hooks/leanflow-hook.js`), Node.js only, no dependencies, tested on Windows, macOS and Linux.
 - **Fail-safe:** on any error, the hook allows the action and never blocks you by mistake.
 - Set the message limit with `LEANFLOW_MSG_LIMIT` (default `30`).
+- **Context-size check:** before each message, LEANFLOW reads the chat's real size from the transcript. Past `LEANFLOW_CTX_SOFT` (default `150000` tokens) it tells Claude to keep replies short, use subagents and suggest `/compact` once the task is done.
+- **Strict mode (optional):** set `LEANFLOW_STRICT=1` and messages are blocked past `LEANFLOW_CTX_HARD` (default `250000`) until you run `/compact` or `/clear`. Useful if you always ignore handoffs.
+- **Compact earlier (recommended):** Claude Code compacts on its own near the window limit. To make it happen sooner, set its auto-compact threshold in your environment (check the Claude Code docs for the current variable, e.g. `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`). The brief keeps state safe across compaction.
 
 ## Codex CLI
 Codex reads files through shell commands, so the re-read guard recognises simple read-only commands: `cat`, `head`, `tail`, `nl`, `bat`, `sed -n`, `type` and `Get-Content`, including the `bash -lc "..."` form. Anything with pipes, chains, redirects, `sed -i` or `tail -f` is never touched.

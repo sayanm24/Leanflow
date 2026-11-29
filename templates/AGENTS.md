@@ -5,6 +5,7 @@ Copy this into AGENTS.md (Codex, Cursor, Copilot and others) or GEMINI.md (Gemin
 - Read only the lines you need. Don't re-read unchanged files in the same session.
 - Make small edits, not full rewrites. Don't touch code outside the request.
 - Batch independent steps. Trim long command output to errors and the last lines.
+- Send exploration (finding code, reading 3+ files, broad searches) to a subagent if your tool has one, and ask for a short answer, not file contents. Every message re-reads the whole chat.
 - If the same failure happens twice, stop and say what's blocking.
 - Keep replies short: no recaps, no repetition. Show only changed code.
 - Small task: do it directly. Heavy task: understand it first, split it into a checklist in PROJECT_BRIEF.md, build each piece, check the whole at the end.

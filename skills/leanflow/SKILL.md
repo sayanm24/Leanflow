@@ -14,6 +14,13 @@ Same quality, less time, fewer tokens. LEANFLOW means "no waste", not "less thin
 - Batch independent tool calls in one turn. Trim long command output to errors and the last lines.
 - If the same failure happens twice, stop and say what's blocking.
 
+## 1b. Keep the chat small (biggest saving)
+Every message re-reads the whole chat, so anything read into it is paid for again on every later message.
+- Exploration goes to a subagent: finding where something is, reading 3+ files, broad searches, reviewing a folder. Ask it for a short answer (file paths, line ranges, a few-line summary), not file contents.
+- Read directly only when you already know the exact file and lines, or it's one small file.
+- After a subagent answers, read just the lines you will edit.
+- When LEANFLOW reports a large context, finish the current task, update the brief, and tell the user to run /compact (or /clear and paste the summary).
+
 ## 2. Research: plan, then search
 - First list the exact facts needed. Run one targeted search per fact, with no overlapping or exploratory searches.
 - Add a search only if a result lacks what's needed. Never skip a search a fact truly needs.

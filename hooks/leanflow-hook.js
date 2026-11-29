@@ -11,6 +11,28 @@ const MSG_LIMIT = parseInt(process.env.LEANFLOW_MSG_LIMIT || '30', 10);
 const BRIEF_MAX = 6000;      // chars of PROJECT_BRIEF.md injected at session start
 const BRIEF_LINE_BUDGET = 60; // brief should stay under this many lines
 const STALE_COMMITS = 5;      // commits since the brief changed before it is flagged stale
+const CTX_SOFT = parseInt(process.env.LEANFLOW_CTX_SOFT || '150000', 10); // tokens: nudge to compact
+const CTX_HARD = parseInt(process.env.LEANFLOW_CTX_HARD || '250000', 10); // tokens: strict mode blocks
+const STRICT = process.env.LEANFLOW_STRICT === '1';
+
+// Current context size = the last model request's input (fresh + cached) from the transcript. 0 if unknown.
+function contextTokens(transcript, from = 0) {
+  try {
+    if (!transcript) return 0;
+    const st = fs.statSync(transcript);
+    const len = Math.min(st.size - Math.min(from, st.size), 512 * 1024);   // only the tail: the latest usage is near the end
+    const buf = Buffer.alloc(len), fd = fs.openSync(transcript, 'r');
+    fs.readSync(fd, buf, 0, len, st.size - len); fs.closeSync(fd);
+    const lines = buf.toString('utf8').split('\n');
+    for (let i = lines.length - 1; i >= 0; i--) {
+      if (!lines[i].includes('"usage"')) continue;
+      let e; try { e = JSON.parse(lines[i]); } catch { continue; }
+      const u = (e.message && e.message.usage) || e.usage;
+      if (u) return (u.input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0);
+    }
+  } catch { }
+  return 0;
+}
 
 let raw = '';
 process.stdin.on('data', d => (raw += d)).on('end', () => {
@@ -25,6 +47,8 @@ function stateFile(id) {
   return path.join(dir, String(id || 'default').replace(/[^\w-]/g, '_') + '.json');
 }
 const fresh = () => ({ reads: {}, denied: {}, messages: 0 });
+// After compaction, only usage written after this byte offset counts (older entries describe the old, big chat).
+const tsize = t => { try { return fs.statSync(t).size; } catch { return 0; } };
 const load = f => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return fresh(); } };
 const save = (f, s) => fs.writeFileSync(f, JSON.stringify(s));
 const out = o => { process.stdout.write(JSON.stringify(o)); process.exit(0); };
@@ -44,7 +68,7 @@ function run(input) {
   // New chat, resume or context compaction: earlier reads may be gone, so reset read tracking.
   if (mode === 'session-start') {
     const prev = load(f);
-    save(f, { ...fresh(), messages: input.source === 'compact' ? prev.messages || 0 : 0 });
+    save(f, { ...fresh(), messages: input.source === 'compact' ? prev.messages || 0 : 0, ctxFrom: input.source === 'compact' ? tsize(input.transcript_path) : 0 });
     const brief = path.join(input.cwd || process.cwd(), 'PROJECT_BRIEF.md');
     let ctx = 'LEANFLOW active.';
     if (fs.existsSync(brief)) {
@@ -68,6 +92,21 @@ function run(input) {
   if (mode === 'prompt') {
     s.messages = (s.messages || 0) + 1;
     save(f, s);
+    // Context size: every prompt re-reads the whole chat, so act on size, not only message count.
+    const ctx = contextTokens(input.transcript_path, s.ctxFrom || 0);
+    const k = Math.round(ctx / 1000);
+    if (STRICT && ctx >= CTX_HARD) {
+      out({ decision: 'block', reason:
+        `LEANFLOW strict mode: this chat is ~${k}k tokens, and every message re-reads all of it. ` +
+        'Run /compact (or /clear and paste your handoff block), then send your message again. ' +
+        'Turn strict mode off with LEANFLOW_STRICT=0.' });
+    }
+    if (ctx >= CTX_SOFT) {
+      out({ hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext:
+        `LEANFLOW: context is ~${k}k tokens (limit ${Math.round(CTX_SOFT / 1000)}k). Every message re-reads all of it. ` +
+        'Keep replies short, send any multi-file reading to a subagent, and once the current task is finished, ' +
+        'update PROJECT_BRIEF.md and tell the user to run /compact (or /clear and paste the brief summary).' } });
+    }
     if (s.messages >= MSG_LIMIT && (s.messages - MSG_LIMIT) % 10 === 0) {
       out({ hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext:
         `LEANFLOW: this chat has reached ${s.messages} messages. Once the current task is finished (never mid-task), ` +
@@ -103,7 +142,7 @@ function run(input) {
   }
 
   // Context was compacted: earlier reads may be gone, so forget them.
-  if (mode === 'reset') { save(f, { ...fresh(), messages: s.messages || 0 }); process.exit(0); }
+  if (mode === 'reset') { save(f, { ...fresh(), messages: s.messages || 0, ctxFrom: tsize(input.transcript_path) }); process.exit(0); }
   process.exit(0);
 }
 

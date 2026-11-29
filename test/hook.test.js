@@ -132,3 +132,37 @@ test('codex: --global installs into CODEX_HOME, idempotent, keeps user files', (
   assert.strictEqual(agents.split('LEANFLOW:start').length - 1, 1);
   assert.ok(!fs.existsSync(path.join(home, '.agents')));
 });
+
+// Context-size checks (v4.3.1)
+const transcript = tokens => {
+  const p = path.join(tmp(), 't.jsonl');
+  fs.writeFileSync(p, JSON.stringify({ type: 'user' }) + '\n' +
+    JSON.stringify({ type: 'assistant', message: { usage: { input_tokens: 10, cache_read_input_tokens: tokens - 10, cache_creation_input_tokens: 0 } } }) + '\n');
+  return p;
+};
+
+test('small context: no nudge', () => {
+  assert.strictEqual(run('prompt', { session_id: sid(), transcript_path: transcript(50000) }), null);
+});
+
+test('large context: compact nudge', () => {
+  const o = run('prompt', { session_id: sid(), transcript_path: transcript(180000) });
+  assert.match(o.hookSpecificOutput.additionalContext, /~180k tokens.*subagent/);
+});
+
+test('strict mode blocks only past the hard limit', () => {
+  const o = run('prompt', { session_id: sid(), transcript_path: transcript(300000) }, { LEANFLOW_STRICT: '1' });
+  assert.strictEqual(o.decision, 'block');
+  const soft = run('prompt', { session_id: sid(), transcript_path: transcript(200000) }, { LEANFLOW_STRICT: '1' });
+  assert.ok(!soft.decision);
+});
+
+test('after compaction, old usage is ignored', () => {
+  const id = sid(), t = transcript(300000);
+  run('session-start', { session_id: id, cwd: tmp(), source: 'compact', transcript_path: t });
+  assert.strictEqual(run('prompt', { session_id: id, transcript_path: t }, { LEANFLOW_STRICT: '1' }), null);
+});
+
+test('missing transcript never blocks', () => {
+  assert.strictEqual(run('prompt', { session_id: sid(), transcript_path: '/nope.jsonl' }, { LEANFLOW_STRICT: '1' }), null);
+});
