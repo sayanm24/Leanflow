@@ -115,3 +115,20 @@ test('codex: installer is idempotent and keeps user hooks', () => {
   assert.strictEqual(agents.split('LEANFLOW:start').length - 1, 1);
   assert.ok(fs.existsSync(path.join(dir, '.agents', 'skills', 'leanflow', 'SKILL.md')));
 });
+
+test('codex: --global installs into CODEX_HOME, idempotent, keeps user files', () => {
+  const home = tmp();
+  fs.writeFileSync(path.join(home, 'hooks.json'), JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: 'command', command: 'echo mine' }] }] } }));
+  fs.writeFileSync(path.join(home, 'AGENTS.md'), '# Global rules\n');
+  const inst = path.join(__dirname, '..', 'codex', 'install.js');
+  for (let k = 0; k < 2; k++) assert.strictEqual(spawnSync(process.execPath, [inst, '--global'], { env: { ...process.env, CODEX_HOME: home } }).status, 0);
+  const cfg = JSON.parse(fs.readFileSync(path.join(home, 'hooks.json'), 'utf8'));
+  assert.strictEqual(cfg.hooks.Stop.length, 1);
+  assert.strictEqual(cfg.hooks.SessionStart.length, 1);
+  assert.match(JSON.stringify(cfg), /leanflow\/leanflow-hook\.js/);
+  assert.ok(fs.existsSync(path.join(home, 'leanflow', 'leanflow-hook.js')));
+  const agents = fs.readFileSync(path.join(home, 'AGENTS.md'), 'utf8');
+  assert.match(agents, /# Global rules/);
+  assert.strictEqual(agents.split('LEANFLOW:start').length - 1, 1);
+  assert.ok(!fs.existsSync(path.join(home, '.agents')));
+});

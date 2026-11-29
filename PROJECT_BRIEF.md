@@ -4,8 +4,8 @@
 Token-saving workflow for AI coding tools: no-waste rules, adaptive depth, PROJECT_BRIEF.md, auto handoff, plus hooks that enforce them. One shared Node hook script for Claude Code and Codex CLI. MIT, github.com/sayanm24/Leanflow.
 
 ## How to run
-- Tests: `node scripts/validate.js && node --test test/hook.test.js` (13 tests, CI on Win/macOS/Linux)
-- Install: Claude Code `/plugin marketplace add sayanm24/Leanflow`; Codex `node codex/install.js <proj>`
+- Tests: `node scripts/validate.js && node --test test/hook.test.js` (14 tests, CI on Win/macOS/Linux)
+- Install: Claude Code `/plugin marketplace add sayanm24/Leanflow`; Codex `node codex/install.js --global` (every chat) or `<proj>`
 - Release: bump `.claude-plugin/plugin.json` + CHANGELOG, then `git tag vX.Y.Z && git push --tags` (release.yml publishes notes + leanflow.plugin). Or Actions > release > Run workflow (tag + optional commit; creates the tag).
 
 ## Key files
@@ -18,6 +18,7 @@ Token-saving workflow for AI coding tools: no-waste rules, adaptive depth, PROJE
 
 ## Status
 - [x] v0.4.0 Codex support (tagged, released via workflow)
+- [x] v0.4.1 Codex `--global` install (rules + hooks in ~/.codex)
 - [x] release.yml (tag push or manual run publishes release + leanflow.plugin)
 - [ ] Real-session tests: Claude Code, Codex
 - [ ] Measured benchmarks

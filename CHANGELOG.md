@@ -1,4 +1,8 @@
 # Changelog
+## 0.4.1
+- **Codex global install:** `node codex/install.js --global` puts the hooks in `~/.codex/hooks.json` and the rules in `~/.codex/AGENTS.md` (respects `$CODEX_HOME`), so LEANFLOW runs automatically in every Codex chat, not only when the skill is picked
+- Release workflow: pushing a `v*` tag publishes a GitHub release with changelog notes and `leanflow.plugin`
+- 1 new test (14 total)
 ## 0.4.0
 - **Codex CLI support:** the shared hook script now handles Codex (`pre-bash` read guard for cat/head/tail/sed -n/nl/bat/type/Get-Content, including the `bash -lc` form; `PostCompact` reset)
 - `codex/install.js`: one-step, idempotent project install (hooks merged into `.codex/hooks.json`, skills in `.agents/skills/`, rules in `AGENTS.md`)

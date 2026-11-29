@@ -31,9 +31,9 @@ Restart Claude Code. That's it: LEANFLOW runs automatically.
 **Codex CLI**
 ```
 git clone https://github.com/sayanm24/Leanflow
-node Leanflow/codex/install.js path/to/your-project
+node Leanflow/codex/install.js --global
 ```
-Then start Codex in the project, run `/hooks`, and trust the LEANFLOW hooks. See [Codex CLI](#codex-cli).
+Then start Codex, run `/hooks`, and trust the LEANFLOW hooks. LEANFLOW now runs in every Codex chat. For one project only, use `node Leanflow/codex/install.js path/to/your-project`. See [Codex CLI](#codex-cli).
 
 **Any other AI tool:** copy [`templates/AGENTS.md`](templates/AGENTS.md) into your project root.
 
@@ -93,14 +93,16 @@ Instructions are a *promise*: a model usually follows them, but it can slip. Hoo
 ## Codex CLI
 Codex reads files through shell commands, so the re-read guard recognises simple read-only commands: `cat`, `head`, `tail`, `nl`, `bat`, `sed -n`, `type` and `Get-Content`, including the `bash -lc "..."` form. Anything with pipes, chains, redirects, `sed -i` or `tail -f` is never touched.
 
-`codex/install.js` sets up a project in one step. It's safe to re-run, and it never overwrites your own hooks or rules:
+`codex/install.js` sets up Codex in one step: `--global` for every chat, or a project path for one project. It's safe to re-run, and it never overwrites your own hooks or rules:
 
-| Installs | Where |
-|---|---|
-| Hook script | `.codex/leanflow/leanflow-hook.js` |
-| Hooks (merged with yours) | `.codex/hooks.json` |
-| Skills | `.agents/skills/leanflow*` |
-| Always-on rules (marked section) | `AGENTS.md` |
+| Installs | `--global` | Project |
+|---|---|---|
+| Hook script | `~/.codex/leanflow/leanflow-hook.js` | `.codex/leanflow/leanflow-hook.js` |
+| Hooks (merged with yours) | `~/.codex/hooks.json` | `.codex/hooks.json` |
+| Skills | from the LEANFLOW plugin | `.agents/skills/leanflow*` |
+| Always-on rules (marked section) | `~/.codex/AGENTS.md` | `AGENTS.md` |
+
+Why global matters: Codex picks skills on its own, so `@leanflow` alone isn't guaranteed to run. `AGENTS.md` rules and hooks always load, so the global install makes LEANFLOW automatic in every chat.
 
 > Codex requires new hooks to be **trusted** before they run: open `/hooks` in Codex and trust the LEANFLOW entries. Re-run the installer after updating LEANFLOW.
 
@@ -147,7 +149,7 @@ codex/            install.js · hooks.template.json
 templates/        AGENTS.md for other AI tools
 examples/         sample PROJECT_BRIEF.md
 scripts/          validate.js · measure.js
-test/             13 hook + installer tests (node:test, CI on 3 OSes)
+test/             14 hook + installer tests (node:test, CI on 3 OSes)
 ```
 
 ## Roadmap
