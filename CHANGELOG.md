@@ -1,4 +1,9 @@
 # Changelog
+## 0.5.0
+- **Cursor support:** the shared hook script handles Cursor (`sessionStart` brief loader, `beforeReadFile` + `beforeShellExecution` re-read guard, `beforeSubmitPrompt` handoff nudge, `preCompact` reset); permission hooks always answer with explicit JSON, since Cursor blocks on empty output
+- `cursor/install.js`: one-step, idempotent project install (hooks merged into `.cursor/hooks.json`, rules in `.cursor/rules/leanflow.mdc`)
+- Release workflow: pushing a `v*` tag publishes a GitHub release with notes from this changelog and a `leanflow.plugin` file for the Claude app
+- 5 new tests (18 total)
 ## 0.4.0
 - **Codex CLI support:** the shared hook script now handles Codex (`pre-bash` read guard for cat/head/tail/sed -n/nl/bat/type/Get-Content, including the `bash -lc` form; `PostCompact` reset)
 - `codex/install.js`: one-step, idempotent project install (hooks merged into `.codex/hooks.json`, skills in `.agents/skills/`, rules in `AGENTS.md`)

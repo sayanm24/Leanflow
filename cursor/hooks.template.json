@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "hooks": {
+    "sessionStart": [ { "command": "node .cursor/leanflow/leanflow-hook.js session-start cursor", "timeout": 5 } ],
+    "beforeSubmitPrompt": [ { "command": "node .cursor/leanflow/leanflow-hook.js prompt cursor", "timeout": 5 } ],
+    "beforeReadFile": [ { "command": "node .cursor/leanflow/leanflow-hook.js pre-read cursor", "timeout": 5 } ],
+    "beforeShellExecution": [ { "command": "node .cursor/leanflow/leanflow-hook.js pre-bash cursor", "timeout": 5 } ],
+    "preCompact": [ { "command": "node .cursor/leanflow/leanflow-hook.js reset cursor", "timeout": 5 } ]
+  }
+}

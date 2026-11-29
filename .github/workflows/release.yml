@@ -1,0 +1,26 @@
+name: release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag: { description: 'Existing tag to release, e.g. v0.4.0', required: true }
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: '${{ inputs.tag || github.ref }}' }
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: node scripts/validate.js && node --test test/hook.test.js
+      - name: Release notes from CHANGELOG.md
+        run: awk -v v="## ${TAG#v}" '$0==v{f=1;next} /^## /{f=0} f' CHANGELOG.md > notes.md && test -s notes.md
+      - name: Build leanflow.plugin (Claude app)
+        run: zip -r leanflow.plugin .claude-plugin skills hooks README.md LICENSE
+      - run: gh release create "$TAG" leanflow.plugin --title "LEANFLOW $TAG" --notes-file notes.md --verify-tag
