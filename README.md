@@ -2,7 +2,7 @@
 
 # LEANFLOW ⚡
 
-**Same quality, less time, fewer tokens, for Claude, Claude Code, Codex and Cursor.**
+**Same quality, less time, fewer tokens, for Claude, Claude Code and Codex.**
 
 [![test](https://github.com/sayanm24/Leanflow/actions/workflows/test.yml/badge.svg)](https://github.com/sayanm24/Leanflow/actions/workflows/test.yml)
 ![version](https://img.shields.io/badge/version-0.4.0-blue)
@@ -12,7 +12,7 @@
 ![Codex](https://img.shields.io/badge/Codex%20CLI-hooks%20%2B%20skills-black)
 ![platforms](https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-tested-lightgrey)
 
-[Quickstart](#quickstart) · [Features](#features) · [How it works](#how-it-works) · [Hooks](#hooks) · [Codex](#codex-cli) · [Cursor](#cursor) · [Any AI](#use-with-any-ai) · [Limits](#what-leanflow-cant-do) · [Roadmap](#roadmap)
+[Quickstart](#quickstart) · [Features](#features) · [How it works](#how-it-works) · [Hooks](#hooks) · [Codex](#codex-cli) · [Any AI](#use-with-any-ai) · [Limits](#what-leanflow-cant-do) · [Roadmap](#roadmap)
 
 </div>
 
@@ -34,13 +34,6 @@ git clone https://github.com/sayanm24/Leanflow
 node Leanflow/codex/install.js path/to/your-project
 ```
 Then start Codex in the project, run `/hooks`, and trust the LEANFLOW hooks. See [Codex CLI](#codex-cli).
-
-**Cursor**
-```
-git clone https://github.com/sayanm24/Leanflow
-node Leanflow/cursor/install.js path/to/your-project
-```
-Then restart Cursor. See [Cursor](#cursor).
 
 **Any other AI tool:** copy [`templates/AGENTS.md`](templates/AGENTS.md) into your project root.
 
@@ -86,12 +79,12 @@ See [`examples/PROJECT_BRIEF.example.md`](examples/PROJECT_BRIEF.example.md).
 ## Hooks
 Instructions are a *promise*: a model usually follows them, but it can slip. Hooks are a *lock*: code that runs on every action.
 
-| Hook | Claude Code | Codex CLI | Cursor | Enforces |
-|---|---|---|---|---|
-| **Re-read guard** | `PreToolUse` · Read | `PreToolUse` · Bash | `beforeReadFile` + `beforeShellExecution` | Blocks re-reading an unchanged file (or the same range). A second identical try is allowed, so the AI is never stuck |
-| **Brief loader** | `SessionStart` | `SessionStart` | `sessionStart` | Injects `PROJECT_BRIEF.md`, and flags it if it's over 60 lines or 5+ commits behind |
-| **Handoff nudge** | `UserPromptSubmit` | `UserPromptSubmit` | `beforeSubmitPrompt` (shown to you) | At 30 messages, then every 10, reminds the AI to hand off once the current task is done |
-| **Compaction reset** | `SessionStart` (compact) | `PostCompact` | `preCompact` | Forgets tracked reads when context is compacted, so needed re-reads aren't blocked |
+| Hook | Claude Code | Codex CLI | Enforces |
+|---|---|---|---|
+| **Re-read guard** | `PreToolUse` · Read | `PreToolUse` · Bash | Blocks re-reading an unchanged file (or the same range). A second identical try is allowed, so the AI is never stuck |
+| **Brief loader** | `SessionStart` | `SessionStart` | Injects `PROJECT_BRIEF.md`, and flags it if it's over 60 lines or 5+ commits behind |
+| **Handoff nudge** | `UserPromptSubmit` | `UserPromptSubmit` | At 30 messages, then every 10, reminds the AI to hand off once the current task is done |
+| **Compaction reset** | `SessionStart` (compact) | `PostCompact` | Forgets tracked reads when context is compacted, so needed re-reads aren't blocked |
 
 - One shared script (`hooks/leanflow-hook.js`), Node.js only, no dependencies, tested on Windows, macOS and Linux.
 - **Fail-safe:** on any error, the hook allows the action and never blocks you by mistake.
@@ -111,25 +104,13 @@ Codex reads files through shell commands, so the re-read guard recognises simple
 
 > Codex requires new hooks to be **trusted** before they run: open `/hooks` in Codex and trust the LEANFLOW entries. Re-run the installer after updating LEANFLOW.
 
-## Cursor
-`cursor/install.js` sets up a project in one step, safe to re-run, and keeps your own hooks:
-
-| Installs | Where |
-|---|---|
-| Hook script | `.cursor/leanflow/leanflow-hook.js` |
-| Hooks (merged with yours) | `.cursor/hooks.json` |
-| Always-on rules | `.cursor/rules/leanflow.mdc` |
-
-The re-read guard covers both Cursor's own file reads and simple shell reads. Cursor's prompt hook can't add context for the model, so the handoff nudge appears as a message to you instead.
-
 ## Use with any AI
 | Tool | How |
 |---|---|
 | Claude Code | Plugin + hooks (full LEANFLOW) |
 | Claude app | Plugin (skills; hook support depends on the app) |
 | Codex CLI | `codex/install.js`: hooks + skills + AGENTS.md (full LEANFLOW) |
-| Cursor | `cursor/install.js`: hooks + project rule (full LEANFLOW) |
-| Copilot, others | Copy `templates/AGENTS.md` to `AGENTS.md` |
+| Cursor, Copilot, others | Copy `templates/AGENTS.md` to `AGENTS.md` |
 | Gemini CLI | Copy `templates/AGENTS.md` to `GEMINI.md` |
 
 ## Commands
@@ -147,13 +128,12 @@ The re-read guard covers both Cursor's own file reads and simple shell reads. Cu
 node scripts/validate.js            # check plugin structure
 node scripts/measure.js <project>   # brief size + token estimate
 node --test test/hook.test.js       # run hook tests
-git tag vX.Y.Z && git push --tags    # CI publishes the release + leanflow.plugin
 ```
 
 ## What LEANFLOW can't do
 Being honest about limits:
 - **It can't stop context re-processing.** Every message re-sends the conversation; LEANFLOW reduces how much there is (shorter chats, fewer reads), not the mechanism itself.
-- **Rules without hooks are guidance.** In the Claude app and other AIs without hooks, the model follows them most of the time, not always.
+- **Rules without hooks are guidance.** In the Claude app, Cursor and other AIs, the model follows them most of the time, not always.
 - **No headline savings number yet.** Savings depend on how you work. Measured benchmarks are on the roadmap, and any number published will come with its method.
 - **The Codex re-read guard only sees simple read commands.** Reads hidden inside scripts or pipelines aren't tracked.
 - **The depth judgment can miss.** Use `go deep` or `keep it short` to override it.
@@ -162,19 +142,17 @@ Being honest about limits:
 ```
 .claude-plugin/   plugin.json · marketplace.json
 skills/           leanflow · leanflow-brief · leanflow-handoff
-hooks/            hooks.json · leanflow-hook.js (shared by Claude Code, Codex and Cursor)
+hooks/            hooks.json · leanflow-hook.js (shared by Claude Code and Codex)
 codex/            install.js · hooks.template.json
-cursor/           install.js · hooks.template.json
 templates/        AGENTS.md for other AI tools
 examples/         sample PROJECT_BRIEF.md
 scripts/          validate.js · measure.js
-test/             18 hook + installer tests (node:test, CI on 3 OSes)
+test/             13 hook + installer tests (node:test, CI on 3 OSes)
 ```
 
 ## Roadmap
 - [x] Codex CLI support (hooks, skills, installer)
-- [x] Cursor support (hooks, project rule, installer)
-- [ ] Hook adapter for Cline
+- [ ] Hook adapters for Cursor and Cline
 - [ ] Log trimming for long build and test output
 - [ ] Measured before/after benchmarks with a published method
 - [ ] `npx leanflow init` to set up a project in one command

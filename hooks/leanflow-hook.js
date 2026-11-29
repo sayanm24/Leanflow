@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// LEANFLOW hook for Claude Code, Codex CLI and Cursor.
-// Usage: node leanflow-hook.js <mode> [claude|codex|cursor]
+// LEANFLOW hook for Claude Code and Codex CLI.
+// Usage: node leanflow-hook.js <mode> [claude|codex]
 // Modes: session-start | prompt | pre-read (Claude Read tool) | pre-bash (Codex shell reads) | reset (after compaction)
-// Never blocks the agent on its own errors: any failure allows the action.
+// Never blocks Claude on its own errors: any failure exits 0 (allow).
 const fs = require('fs'), path = require('path'), os = require('os');
 const { execSync } = require('child_process');
 const mode = process.argv[2];
@@ -16,7 +16,7 @@ let raw = '';
 process.stdin.on('data', d => (raw += d)).on('end', () => {
   let input = {};
   try { input = JSON.parse(raw || '{}'); } catch { }
-  try { run(host === 'cursor' ? fromCursor(input) : input); } catch { allow(); }
+  try { run(input); } catch { process.exit(0); }
 });
 
 function stateFile(id) {
@@ -27,28 +27,7 @@ function stateFile(id) {
 const fresh = () => ({ reads: {}, denied: {}, messages: 0 });
 const load = f => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return fresh(); } };
 const save = (f, s) => fs.writeFileSync(f, JSON.stringify(s));
-const out = o => { process.stdout.write(JSON.stringify(host === 'cursor' ? toCursor(o) : o)); process.exit(0); };
-
-// "Allow" / "nothing to add". Cursor treats empty output from a permission hook as a block, so it gets explicit JSON.
-const CURSOR_OK = { 'pre-read': { permission: 'allow' }, 'pre-bash': { permission: 'allow' }, prompt: { continue: true } };
-function allow() {
-  if (host === 'cursor' && CURSOR_OK[mode]) process.stdout.write(JSON.stringify(CURSOR_OK[mode]));
-  process.exit(0);
-}
-
-// Cursor sends flat fields (conversation_id, workspace_roots, file_path, command); map them to the shared shape.
-function fromCursor(i) {
-  const cwd = i.cwd || (i.workspace_roots || [])[0] || process.cwd();
-  const ti = i.file_path ? { file_path: path.resolve(cwd, i.file_path) } : i.command ? { command: i.command } : i.tool_input;
-  return { ...i, session_id: i.conversation_id || i.session_id, cwd, tool_input: ti };
-}
-function toCursor(o) {
-  const h = o.hookSpecificOutput || {};
-  if (h.permissionDecision) return { permission: h.permissionDecision, user_message: h.permissionDecisionReason, agent_message: h.permissionDecisionReason };
-  if (h.hookEventName === 'UserPromptSubmit') return { continue: true, user_message: h.additionalContext }; // Cursor can't inject prompt context
-  if (h.additionalContext) return { additional_context: h.additionalContext };
-  return o;
-}
+const out = o => { process.stdout.write(JSON.stringify(o)); process.exit(0); };
 
 // Commits made after the brief file was last modified (0 if not a git repo or on any error).
 function commitsSince(file, cwd) {
@@ -94,38 +73,38 @@ function run(input) {
         `LEANFLOW: this chat has reached ${s.messages} messages. Once the current task is finished (never mid-task), ` +
         'hand off: update PROJECT_BRIEF.md and give the user the paste-ready brief summary plus a rough token estimate.' } });
     }
-    allow();
+    process.exit(0);
   }
 
   // Block re-reading a file (same range) that is unchanged since it was last read in this chat.
   if (mode === 'pre-read') {
     const ti = input.tool_input || {};
     const p = ti.file_path;
-    if (!p) allow();
+    if (!p) process.exit(0);
     let mtime;
-    try { mtime = fs.statSync(p).mtimeMs; } catch { allow(); }
+    try { mtime = fs.statSync(p).mtimeMs; } catch { process.exit(0); }
     const key = [p, ti.offset || 0, ti.limit || 0, ti.pages || ''].join('|');
     if (s.reads[key] === mtime) {
-      if (s.denied[key]) { delete s.denied[key]; save(f, s); allow(); } // escape hatch: 2nd try allowed
+      if (s.denied[key]) { delete s.denied[key]; save(f, s); process.exit(0); } // escape hatch: 2nd try allowed
       s.denied[key] = 1; save(f, s);
       out({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason:
         `LEANFLOW: ${path.basename(p)} was already read in this chat and hasn't changed. Use the content you already have. ` +
         'If you truly need it again, repeat the same read and it will be allowed.' } });
     }
     s.reads[key] = mtime; delete s.denied[key]; save(f, s);
-    allow();
+    process.exit(0);
   }
 
   // Codex: reads happen through shell commands (cat, sed -n, head...), so guard those.
   if (mode === 'pre-bash') {
     const read = parseRead(input.tool_input, input.cwd || process.cwd());
-    if (!read) allow();
+    if (!read) process.exit(0);
     guard(f, s, 'bash|' + read.command, read.files.map(mtimeOf).join(','), read.files.map(x => path.basename(x)).join(', '));
   }
 
   // Context was compacted: earlier reads may be gone, so forget them.
-  if (mode === 'reset') { save(f, { ...fresh(), messages: s.messages || 0 }); allow(); }
-  allow();
+  if (mode === 'reset') { save(f, { ...fresh(), messages: s.messages || 0 }); process.exit(0); }
+  process.exit(0);
 }
 
 const mtimeOf = p => { try { return fs.statSync(p).mtimeMs; } catch { return 'x'; } };
@@ -133,14 +112,14 @@ const mtimeOf = p => { try { return fs.statSync(p).mtimeMs; } catch { return 'x'
 // Shared deny-once logic: block an unchanged repeat, allow a second identical try.
 function guard(f, s, key, stamp, label) {
   if (s.reads[key] === stamp) {
-    if (s.denied[key]) { delete s.denied[key]; save(f, s); allow(); }
+    if (s.denied[key]) { delete s.denied[key]; save(f, s); process.exit(0); }
     s.denied[key] = 1; save(f, s);
     out({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason:
       `LEANFLOW: ${label} was already read in this session and hasn't changed. Use the output you already have. ` +
       'If you truly need it again, run the same command again and it will be allowed.' } });
   }
   s.reads[key] = stamp; delete s.denied[key]; save(f, s);
-  allow();
+  process.exit(0);
 }
 
 // Recognise simple read-only shell commands and the files they read. Anything complex is left alone.
