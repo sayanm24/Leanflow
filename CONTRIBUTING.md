@@ -4,4 +4,4 @@
 3. Run `node scripts/validate.js` and `node --test test/hook.test.js`. Both must pass.
 4. Open a pull request saying what it changes and why it saves tokens or time.
 
-Hook adapters for Codex, Cursor and Cline are especially welcome. See the roadmap in the README.
+Hook adapters for Cursor and Cline are especially welcome. See the roadmap in the README.

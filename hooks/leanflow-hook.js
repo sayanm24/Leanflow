@@ -1,9 +1,12 @@
 #!/usr/bin/env node
-// LEANFLOW hook for Claude Code. Modes: session-start | prompt | pre-read
+// LEANFLOW hook for Claude Code and Codex CLI.
+// Usage: node leanflow-hook.js <mode> [claude|codex]
+// Modes: session-start | prompt | pre-read (Claude Read tool) | pre-bash (Codex shell reads) | reset (after compaction)
 // Never blocks Claude on its own errors: any failure exits 0 (allow).
 const fs = require('fs'), path = require('path'), os = require('os');
 const { execSync } = require('child_process');
 const mode = process.argv[2];
+const host = process.argv[3] || 'claude';
 const MSG_LIMIT = parseInt(process.env.LEANFLOW_MSG_LIMIT || '30', 10);
 const BRIEF_MAX = 6000;      // chars of PROJECT_BRIEF.md injected at session start
 const BRIEF_LINE_BUDGET = 60; // brief should stay under this many lines
@@ -91,5 +94,51 @@ function run(input) {
     s.reads[key] = mtime; delete s.denied[key]; save(f, s);
     process.exit(0);
   }
+
+  // Codex: reads happen through shell commands (cat, sed -n, head...), so guard those.
+  if (mode === 'pre-bash') {
+    const read = parseRead(input.tool_input, input.cwd || process.cwd());
+    if (!read) process.exit(0);
+    guard(f, s, 'bash|' + read.command, read.files.map(mtimeOf).join(','), read.files.map(x => path.basename(x)).join(', '));
+  }
+
+  // Context was compacted: earlier reads may be gone, so forget them.
+  if (mode === 'reset') { save(f, { ...fresh(), messages: s.messages || 0 }); process.exit(0); }
   process.exit(0);
+}
+
+const mtimeOf = p => { try { return fs.statSync(p).mtimeMs; } catch { return 'x'; } };
+
+// Shared deny-once logic: block an unchanged repeat, allow a second identical try.
+function guard(f, s, key, stamp, label) {
+  if (s.reads[key] === stamp) {
+    if (s.denied[key]) { delete s.denied[key]; save(f, s); process.exit(0); }
+    s.denied[key] = 1; save(f, s);
+    out({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason:
+      `LEANFLOW: ${label} was already read in this session and hasn't changed. Use the output you already have. ` +
+      'If you truly need it again, run the same command again and it will be allowed.' } });
+  }
+  s.reads[key] = stamp; delete s.denied[key]; save(f, s);
+  process.exit(0);
+}
+
+// Recognise simple read-only shell commands and the files they read. Anything complex is left alone.
+const READERS = new Set(['cat', 'head', 'tail', 'nl', 'bat', 'less', 'more', 'type', 'get-content', 'gc', 'sed']);
+function parseRead(ti, cwd) {
+  let cmd = ti && ti.command;
+  if (Array.isArray(cmd)) {
+    const i = cmd.findIndex(a => a === '-lc' || a === '-c' || a === '-Command');
+    cmd = i >= 0 ? cmd[i + 1] : cmd.join(' ');
+  }
+  if (typeof cmd !== 'string') return null;
+  cmd = cmd.trim();
+  if (!cmd || /[|;&><`$]/.test(cmd)) return null;              // pipes, chains, redirects, substitution: skip
+  const tokens = (cmd.match(/"[^"]*"|'[^']*'|\S+/g) || []).map(t => t.replace(/^["']|["']$/g, ''));
+  const prog = (tokens[0] || '').toLowerCase();
+  if (!READERS.has(prog)) return null;
+  if (prog === 'sed' && !tokens.includes('-n')) return null;     // only sed -n is read-only
+  if (tokens.includes('-i') || tokens.includes('-f') || tokens.includes('--follow')) return null;
+  const files = tokens.slice(1).filter(t => !t.startsWith('-'))
+    .map(t => path.resolve(cwd, t)).filter(p => { try { return fs.statSync(p).isFile(); } catch { return false; } });
+  return files.length ? { command: tokens.join(' '), files } : null;
 }

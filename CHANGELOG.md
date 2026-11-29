@@ -1,4 +1,8 @@
 # Changelog
+## 0.4.0
+- **Codex CLI support:** the shared hook script now handles Codex (`pre-bash` read guard for cat/head/tail/sed -n/nl/bat/type/Get-Content, including the `bash -lc` form; `PostCompact` reset)
+- `codex/install.js`: one-step, idempotent project install (hooks merged into `.codex/hooks.json`, skills in `.agents/skills/`, rules in `AGENTS.md`)
+- 5 new tests (13 total), including installer idempotency
 ## 0.3.0
 - Brief health checks: warns when PROJECT_BRIEF.md is over 60 lines or 5+ commits behind
 - `templates/AGENTS.md` for Codex, Cursor, Copilot and Gemini
