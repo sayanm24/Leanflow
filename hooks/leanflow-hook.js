@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // LEANFLOW hook for Claude Code and Codex CLI.
 // Usage: node leanflow-hook.js <mode> [claude|codex]
-// Modes: session-start | prompt | pre-read (Claude Read tool) | pre-bash (Codex shell reads) | reset (after compaction)
+// Modes: session-start | prompt | pre-read (Read tool) | pre-bash (shell reads, Claude Code + Codex) | post-tool (output size, subagent nudge) | reset (after compaction)
 // Never blocks Claude on its own errors: any failure exits 0 (allow).
 const fs = require('fs'), path = require('path'), os = require('os');
 const { execSync } = require('child_process');
@@ -14,6 +14,8 @@ const STALE_COMMITS = 5;      // commits since the brief changed before it is fl
 const CTX_SOFT = parseInt(process.env.LEANFLOW_CTX_SOFT || '150000', 10); // tokens: nudge to compact
 const CTX_HARD = parseInt(process.env.LEANFLOW_CTX_HARD || '250000', 10); // tokens: strict mode blocks
 const STRICT = process.env.LEANFLOW_STRICT === '1';
+const OUT_MAX = parseInt(process.env.LEANFLOW_OUT_MAX || '5000', 10);   // chars: one command output this big gets flagged
+const READS_PER_TURN = 3;     // file reads in one user turn before nudging a subagent
 
 // Current context size = the last model request's input (fresh + cached) from the transcript. 0 if unknown.
 function contextTokens(transcript, from = 0) {
@@ -78,10 +80,22 @@ function run(input) {
       if (lines > BRIEF_LINE_BUDGET) notes.push(`brief is ${lines} lines (budget ${BRIEF_LINE_BUDGET}): condense it at the next update`);
       const stale = commitsSince(brief, input.cwd || process.cwd());
       if (stale >= STALE_COMMITS) notes.push(`${stale} commits since the brief was updated: it may be stale, so verify key facts and refresh it`);
-      ctx += ' Project brief below; work from it instead of re-scanning the project:\n\n' + text.slice(0, BRIEF_MAX);
+      if (text.length > BRIEF_MAX) {
+        const cut = Math.round((1 - BRIEF_MAX / text.length) * 100);
+        notes.push(`brief is ${text.length} characters but only the first ${BRIEF_MAX} are loaded, so ${cut}% is cut off: ` +
+          `condense PROJECT_BRIEF.md below ${BRIEF_MAX} characters (about 60 lines) before other work, keeping status and next steps`);
+      }
+      ctx += ' Project brief below; work from it instead of re-scanning the project:\n\n' + text.slice(0, BRIEF_MAX) +
+        (text.length > BRIEF_MAX ? '\n[... brief cut here by LEANFLOW]' : '');
       if (notes.length) ctx += '\n\nLEANFLOW notes: ' + notes.join('; ') + '.';
     } else {
       ctx += ' No PROJECT_BRIEF.md here yet; create one after the first meaningful work (leanflow-brief).';
+    }
+    // Resumed chat that is already big: every message will re-read all of it, so compact first.
+    if (input.source === 'resume') {
+      const k = Math.round(contextTokens(input.transcript_path) / 1000);
+      if (k * 1000 >= CTX_SOFT) ctx += `\n\nLEANFLOW: this resumed chat already carries ~${k}k tokens, and every message re-reads all of it. ` +
+        'Before doing anything else, tell the user to run /compact now (or start a new chat; the brief carries the context).';
     }
     out({ hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: ctx } });
   }
@@ -91,6 +105,7 @@ function run(input) {
   // Count user messages; nudge a handoff at the limit and every 10 messages after.
   if (mode === 'prompt') {
     s.messages = (s.messages || 0) + 1;
+    s.turnReads = 0; s.nudged = false;
     save(f, s);
     // Context size: every prompt re-reads the whole chat, so act on size, not only message count.
     const ctx = contextTokens(input.transcript_path, s.ctxFrom || 0);
@@ -134,11 +149,33 @@ function run(input) {
     process.exit(0);
   }
 
-  // Codex: reads happen through shell commands (cat, sed -n, head...), so guard those.
+  // Reads through shell commands (cat, sed -n, head...) in Claude Code's Bash tool and Codex: guard those too.
   if (mode === 'pre-bash') {
     const read = parseRead(input.tool_input, input.cwd || process.cwd());
     if (!read) process.exit(0);
     guard(f, s, 'bash|' + read.command, read.files.map(mtimeOf).join(','), read.files.map(x => path.basename(x)).join(', '));
+  }
+
+  // After a tool runs: flag huge outputs and push multi-file reading to a subagent.
+  if (mode === 'post-tool') {
+    if (input.agent_id) process.exit(0);                         // inside a subagent: that's where reading belongs
+    const tool = input.tool_name, ti = input.tool_input || {}, notes = [];
+    const r = input.tool_response;
+    const size = typeof r === 'string' ? r.length : r ? String(r.stdout || '').length + String(r.stderr || '').length : 0;
+    if (tool === 'Bash' && size > OUT_MAX) notes.push(`that command printed ~${Math.round(size / 1000)}k characters, which now stays in the chat and is re-read every message. ` +
+      'From now on trim output (| tail -40, grep, --quiet, write to a file and show a summary), or run it in a subagent');
+    const isRead = tool === 'Read' || (tool === 'Bash' && parseRead(ti, input.cwd || process.cwd()));
+    if (isRead) {
+      s.turnReads = (s.turnReads || 0) + 1;
+      if (s.turnReads >= READS_PER_TURN && !s.nudged) {
+        s.nudged = true;
+        notes.push(`${s.turnReads} files read in the main chat this turn. Send further exploration to a subagent ` +
+          '(ask for paths, line ranges and a short summary), then read only the lines you will edit');
+      }
+      save(f, s);
+    }
+    if (notes.length) out({ hookSpecificOutput: { hookEventName: 'PostToolUse', additionalContext: 'LEANFLOW: ' + notes.join('. ') + '.' } });
+    process.exit(0);
   }
 
   // Context was compacted: earlier reads may be gone, so forget them.

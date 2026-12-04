@@ -166,3 +166,46 @@ test('after compaction, old usage is ignored', () => {
 test('missing transcript never blocks', () => {
   assert.strictEqual(run('prompt', { session_id: sid(), transcript_path: '/nope.jsonl' }, { LEANFLOW_STRICT: '1' }), null);
 });
+
+// v4.3.2
+test('claude code: Bash cat repeat is guarded via hooks.json entry', () => {
+  const hooks = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'hooks', 'hooks.json')));
+  assert.ok(hooks.hooks.PreToolUse.some(h => h.matcher === 'Bash' && /pre-bash/.test(h.hooks[0].command)));
+  const dir = tmp(), f = path.join(dir, 'a.txt'); fs.writeFileSync(f, 'hi');
+  const id = sid(), inp = { session_id: id, cwd: dir, tool_name: 'Bash', tool_input: { command: 'cat a.txt' } };
+  assert.strictEqual(run('pre-bash', inp), null);
+  assert.strictEqual(run('pre-bash', inp).hookSpecificOutput.permissionDecision, 'deny');
+});
+
+test('brief over 6000 chars: warned, not silently cut', () => {
+  const dir = tmp(); fs.writeFileSync(path.join(dir, 'PROJECT_BRIEF.md'), 'y'.repeat(8000));
+  const c = run('session-start', { session_id: sid(), cwd: dir }).hookSpecificOutput.additionalContext;
+  assert.match(c, /8000 characters.*25% is cut off/);
+  assert.match(c, /brief cut here/);
+});
+
+test('resumed big chat: suggest /compact; small resume: no note', () => {
+  const big = run('session-start', { session_id: sid(), cwd: tmp(), source: 'resume', transcript_path: transcript(394000) });
+  assert.match(big.hookSpecificOutput.additionalContext, /~394k tokens.*\/compact/);
+  const small = run('session-start', { session_id: sid(), cwd: tmp(), source: 'resume', transcript_path: transcript(40000) });
+  assert.doesNotMatch(small.hookSpecificOutput.additionalContext, /resumed chat/);
+});
+
+test('large command output is flagged, small is not', () => {
+  const big = run('post-tool', { session_id: sid(), tool_name: 'Bash', tool_input: { command: 'npm test' }, tool_response: { stdout: 'x'.repeat(9000), stderr: '' } });
+  assert.match(big.hookSpecificOutput.additionalContext, /~9k characters/);
+  assert.strictEqual(run('post-tool', { session_id: sid(), tool_name: 'Bash', tool_input: { command: 'ls' }, tool_response: { stdout: 'ok' } }), null);
+});
+
+test('3rd file read in one turn nudges a subagent, once; resets next turn; skipped inside subagents', () => {
+  const id = sid(), rd = { session_id: id, tool_name: 'Read', tool_input: { file_path: '/x' } };
+  run('prompt', { session_id: id });
+  assert.strictEqual(run('post-tool', rd), null);
+  assert.strictEqual(run('post-tool', rd), null);
+  assert.match(run('post-tool', rd).hookSpecificOutput.additionalContext, /subagent/);
+  assert.strictEqual(run('post-tool', rd), null);
+  run('prompt', { session_id: id });
+  assert.strictEqual(run('post-tool', rd), null);
+  const sub = sid(); run('prompt', { session_id: sub });
+  for (let i = 0; i < 4; i++) assert.strictEqual(run('post-tool', { ...rd, session_id: sub, agent_id: 'a1' }), null);
+});

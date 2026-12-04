@@ -5,7 +5,7 @@
 **Same quality, less time, fewer tokens, for Claude, Claude Code and Codex.**
 
 [![test](https://github.com/sayanm24/Leanflow/actions/workflows/test.yml/badge.svg)](https://github.com/sayanm24/Leanflow/actions/workflows/test.yml)
-![version](https://img.shields.io/badge/version-4.3.1-blue)
+![version](https://img.shields.io/badge/version-4.3.2-blue)
 ![license](https://img.shields.io/badge/license-MIT-green)
 ![Claude app](https://img.shields.io/badge/Claude-app%20plugin-orange)
 ![Claude Code](https://img.shields.io/badge/Claude%20Code-plugin%20%2B%20hooks-purple)
@@ -90,6 +90,9 @@ Instructions are a *promise*: a model usually follows them, but it can slip. Hoo
 - **Fail-safe:** on any error, the hook allows the action and never blocks you by mistake.
 - Set the message limit with `LEANFLOW_MSG_LIMIT` (default `30`).
 - **Context-size check:** before each message, LEANFLOW reads the chat's real size from the transcript. Past `LEANFLOW_CTX_SOFT` (default `150000` tokens) it tells Claude to keep replies short, use subagents and suggest `/compact` once the task is done.
+- **Shell read guard (Claude Code):** repeated `cat`/`head`/`sed -n` of an unchanged file through the Bash tool is blocked once, like the Read tool.
+- **Output and reading checks:** a command output over `LEANFLOW_OUT_MAX` (default `5000` characters) or a 3rd file read in one turn tells Claude to trim output or use a subagent. Skipped inside subagents.
+- **Brief and resume checks:** a brief over 6,000 characters is flagged for condensing (not cut silently); resuming a chat already over 150k suggests `/compact` straight away.
 - **Strict mode (optional):** set `LEANFLOW_STRICT=1` and messages are blocked past `LEANFLOW_CTX_HARD` (default `250000`) until you run `/compact` or `/clear`. Useful if you always ignore handoffs.
 - **Compact earlier (recommended):** Claude Code compacts on its own near the window limit. To make it happen sooner, set its auto-compact threshold in your environment (check the Claude Code docs for the current variable, e.g. `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`). The brief keeps state safe across compaction.
 

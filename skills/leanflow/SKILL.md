@@ -19,6 +19,8 @@ Every message re-reads the whole chat, so anything read into it is paid for agai
 - Exploration goes to a subagent: finding where something is, reading 3+ files, broad searches, reviewing a folder. Ask it for a short answer (file paths, line ranges, a few-line summary), not file contents.
 - Read directly only when you already know the exact file and lines, or it's one small file.
 - After a subagent answers, read just the lines you will edit.
+- Trim command output: `| tail -40`, `grep`, `--quiet`, or write big output to a file and show a summary. Never print whole logs or data dumps into the chat.
+- LEANFLOW hooks flag outputs over ~5k characters and a 3rd file read in one turn; treat those as instructions, not hints.
 - When LEANFLOW reports a large context, finish the current task, update the brief, and tell the user to run /compact (or /clear and paste the summary).
 
 ## 2. Research: plan, then search
