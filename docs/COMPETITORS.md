@@ -15,8 +15,10 @@ Snapshot: 2026-12-05. LEANFLOW self-rating: ~6/10.
 
 Has: no-waste rules, adaptive depth, PROJECT_BRIEF.md, auto handoff, repeat-read + Bash read guard, context-size check, strict mode, output/subagent nudges, Claude Code + Codex + Claude app, tests + CI.
 
+Own data (see `MEASUREMENTS.md`): −72% tokens per message in fresh chats, −67% per reply (Day 2), largest reply 965k → 229k. Strong, but uncontrolled and unpublished.
+
 Missing (why it is 6/10):
-1. **No published numbers.** Every rival leads with a measured %. We have none.
+1. **No controlled, published numbers.** Rivals lead with a measured %; ours (−72%) is real but uncontrolled and not in the README.
 2. **No output offload.** We warn on big output; FewWord/context-mode actually keep it out of context.
 3. **No stats/doctor command.** Users can't see savings or check the install.
 4. **No model routing yet** (v4.3.3 planned).
@@ -27,7 +29,8 @@ Missing (why it is 6/10):
 | Step | Gives | Target version |
 |---|---|---|
 | 1. Live-test v4.3.2 a week, fix bugs | Reliability | 4.3.2.x |
-| 2. A/B benchmark script (transcripts, with vs without), publish table in README | Proof (+1) | 4.3.3 |
+| 2. A/B benchmark: same 3–5 tasks, same start code, LEANFLOW off vs on; publish table in README (put −72% there now with caveat) | Proof (+1) | 4.3.3 |
+| 2b. Auto chat-size control that doesn't rely on users: auto-checkpoint brief + compact at ~120k, refuse to resume chats >150k without compact (data: nudges get ignored) | Biggest real saving (+0.5) | 4.3.3 |
 | 3. Auto-save big outputs to `.leanflow/out/` + pointer + search command | Matches FewWord core (+1) | 4.4.0 |
 | 4. `/leanflow:stats` (tokens saved, top wasters) + `/leanflow:doctor` | Visibility (+0.5) | 4.4.0 |
 | 5. Model routing (lf-scout/lf-runner Haiku, lf-worker Sonnet) | Unique edge (+0.5) | 4.5.0 |

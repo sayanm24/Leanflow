@@ -25,7 +25,7 @@ Token-saving workflow for AI coding tools: no-waste rules, adaptive depth, PROJE
 - Rating ~6/10 vs rivals; comparison + 9/10 roadmap in `docs/COMPETITORS.md`
 - [ ] v4.3.3 model-routed agents (lf-scout Haiku, lf-runner Haiku, lf-worker Sonnet); plan agreed, not built
 - [ ] Real-session tests: Claude Code, Codex
-- [ ] Measured benchmarks
+- [ ] Controlled benchmarks (early data: −72%/message fresh chats, see `docs/MEASUREMENTS.md`)
 
 ## Next steps
 1. Live-test v4.3.2 for a week (Claude Code + Codex); fix anything found
