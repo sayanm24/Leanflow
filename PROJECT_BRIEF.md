@@ -22,7 +22,7 @@ Token-saving workflow for AI coding tools: no-waste rules, adaptive depth, PROJE
 - [x] release.yml (tag push or manual run publishes release + leanflow.plugin)
 - [x] v4.3.1 context-size check, strict mode, subagent rule
 - [x] v4.3.2 Bash read guard (Claude Code), brief-cut + resume warnings, output check, subagent nudge; installed in Claude Code (auto-update), leanflow.plugin sent for Claude app
-- Rating today ~6/10 vs rivals (Token Optimizer, FewWord, context-mode, super-token-saver)
+- Rating ~6/10 vs rivals; comparison + 9/10 roadmap in `docs/COMPETITORS.md`
 - [ ] v4.3.3 model-routed agents (lf-scout Haiku, lf-runner Haiku, lf-worker Sonnet); plan agreed, not built
 - [ ] Real-session tests: Claude Code, Codex
 - [ ] Measured benchmarks
