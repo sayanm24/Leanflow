@@ -40,3 +40,20 @@ Total +57% (4.87M → 7.64M) because the 2D/3D task ran in a ~450k chat after `/
 6. Subagents almost unused (1 per period); single outputs growing.
 
 Safe public claim: "In my own logs, LEANFLOW cut tokens per message by about 72% in fresh chats (early, single-user data; the work also differed)."
+
+## v4.3.2 check — 7 Dec 2026 (Claude Code, all logs on the machine, split by install time)
+| Metric | Before | v0.x | v4.3.1 | v4.3.2 |
+|---|---|---|---|---|
+| Chats / messages / model calls | 10 / 40 / 1,412 | 9 / 23 / 273 | 17 / 218 / 1,250 | 11 / 80 / 602 |
+| Model calls per message | 35.3 | 11.9 | 5.7 | 7.5 |
+| Avg chat size per call | 380k | 282k | 137k | 139k |
+| Largest chat | 965k | 492k | 530k | 290k |
+| Tokens per message | 13.5M | 3.36M | 0.79M | 1.05M |
+| Output per message | 70k | 17k | 5k | 7k |
+| Tokens per chat | 54.0M | 8.6M | 10.2M | 7.6M |
+| Command outputs over 5k chars | 2.8% | 3.9% | 6.6% | 1.7% |
+| Subagents used | 1 | 1 | 3 | 1 |
+
+Single project (EUTOPIA, 16 chats, 16 Nov–7 Dec): avg chat size per answer 279k → 128k; answers sent over 150k 87% → 29%; tokens read per message 5.3M → 676k; largest chat 483k → 240k; big outputs 0.42 → 0.16 per message (4.3.1 → 4.3.2). 97% of input came from cache in every period.
+
+Findings: savings come from small chats. 4.3.2 cut the largest chat (−45%) and big outputs, but tokens per message rose 33% vs 4.3.1 on all logs (heavier build work). Subagent nudge fired ~95 times for 4 subagents: Claude Code's own rules win, so it adds text without effect. Re-read guard fired ~once per version. Resume warning fired ~9 times: big chats still get resumed. Brief went stale (6 commits behind).
