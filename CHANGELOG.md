@@ -1,4 +1,13 @@
 # Changelog
+> Version numbers jumped from 0.4.1 to 4.3.1 on purpose (author's choice); there are no 1.x–4.2 releases.
+
+## 4.4.0
+- **Automatic size control (on by default):** brief checkpoint at ~120k tokens, prompt blocked at ~200k until `/compact` (resend to continue; re-arms every +50k), resumed chats over 150k blocked once. `LEANFLOW_STRICT=0` turns blocking off. Measured logs showed warnings alone were often ignored
+- **Output offload (opt-in, `LEANFLOW_OFFLOAD=1`):** big Bash output is saved to `.leanflow/out/` and Claude sees errors, first/last lines and the path; exit codes kept; normal permission prompts still apply
+- **LEANFLOW Team:** 11 agents (`agents/lf-*.md`, pinned Claude 5.5 models), `/leanflow:team auto|ask|always|off|profile`, classifier routing (solo / bug / single / full), quality/balanced/saver profiles, budget guard, token-neutral rules. Design in `docs/TEAM.md`
+- **Removed:** the 3rd-file-read subagent nudge (fired ~95 times, 4 subagents used); team routing replaces it
+- **`scripts/bench.js`:** before/after from real Claude Code logs (on vs off via `~/.leanflow/sessions.log`, or `--split` dates)
+- PreCompact hook wired to reset; Codex installer copies `team.js`; validator checks agents and commands; 38 tests
 ## 4.3.2
 - **Shell read guard for Claude Code:** the Bash tool now goes through the same deny-once re-read guard as Read (was Codex only). In real logs 451 of 504 reads were shell reads
 - **Brief cut warning:** a PROJECT_BRIEF.md over 6,000 characters is flagged at session start (with the % lost) and Claude is told to condense it first; the cut point is marked

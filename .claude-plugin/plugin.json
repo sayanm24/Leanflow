@@ -1,9 +1,19 @@
 {
   "name": "leanflow",
-  "version": "4.3.2",
-  "description": "LEANFLOW: same quality, less time and fewer tokens. No-waste rules, adaptive depth (plan deep, build lean), project brief, and automatic handoff.",
-  "author": { "name": "Sayan Mahata" },
+  "version": "4.4.0",
+  "description": "LEANFLOW: same quality, less time and fewer tokens. Automatic chat-size control, project brief, handoff, re-read guards, optional output offload, and an optional token-aware agent team.",
+  "author": {
+    "name": "Sayan Mahata"
+  },
   "homepage": "https://github.com/sayanm24",
   "license": "MIT",
-  "keywords": ["tokens", "efficiency", "handoff", "workflow"]
+  "keywords": [
+    "tokens",
+    "efficiency",
+    "handoff",
+    "workflow",
+    "context",
+    "subagents",
+    "team"
+  ]
 }

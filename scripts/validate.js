@@ -21,4 +21,14 @@ for (const d of fs.readdirSync(path.join(root, 'skills'))) {
   const text = fs.existsSync(f) ? fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n') : '';
   check(/^---\n[\s\S]*?name:\s*\S+[\s\S]*?description:\s*\S+[\s\S]*?\n---/.test(text), `skills/${d}/SKILL.md has name + description`);
 }
+const rootDir = path.join(__dirname, '..');
+for (const a of fs.readdirSync(path.join(rootDir, 'agents'))) {
+  const t = fs.readFileSync(path.join(rootDir, 'agents', a), 'utf8').replace(/\r\n/g, '\n');
+  check(/^---\nname: \S+\ndescription: .+\ntools: .+\nmodel: claude-(opus|sonnet|haiku)-5-5\n---/.test(t), `agents/${a} has name, description, tools, pinned 5.5 model`);
+}
+for (const c of fs.readdirSync(path.join(rootDir, 'commands'))) {
+  const t = fs.readFileSync(path.join(rootDir, 'commands', c), 'utf8');
+  check(/^---\ndescription: .+/m.test(t), `commands/${c} has a description`);
+}
+check(fs.existsSync(path.join(rootDir, 'hooks', 'team.js')), 'hooks/team.js exists');
 process.exit(ok ? 0 : 1);

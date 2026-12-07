@@ -20,6 +20,7 @@ const hookDir = path.join(codexDir, 'leanflow');
 fs.mkdirSync(hookDir, { recursive: true });
 const hookPath = path.join(hookDir, 'leanflow-hook.js');
 fs.copyFileSync(path.join(root, 'hooks', 'leanflow-hook.js'), hookPath);
+fs.copyFileSync(path.join(root, 'hooks', 'team.js'), path.join(hookDir, 'team.js')); // required by the hook
 log('hook script  -> ' + short(hookPath));
 
 // 2. Merge hooks into .codex/hooks.json (replaces only earlier LEANFLOW entries)

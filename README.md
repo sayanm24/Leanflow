@@ -84,17 +84,44 @@ Instructions are a *promise*: a model usually follows them, but it can slip. Hoo
 | **Re-read guard** | `PreToolUse` · Read | `PreToolUse` · Bash | Blocks re-reading an unchanged file (or the same range). A second identical try is allowed, so the AI is never stuck |
 | **Brief loader** | `SessionStart` | `SessionStart` | Injects `PROJECT_BRIEF.md`, and flags it if it's over 60 lines or 5+ commits behind |
 | **Handoff nudge** | `UserPromptSubmit` | `UserPromptSubmit` | At 30 messages, then every 10, reminds the AI to hand off once the current task is done |
-| **Compaction reset** | `SessionStart` (compact) | `PostCompact` | Forgets tracked reads when context is compacted, so needed re-reads aren't blocked |
+| **Size control** | `UserPromptSubmit` + `SessionStart` | `UserPromptSubmit` | Checkpoint at ~120k, block at ~200k, resume guard (see below) |
+| **Team router** | `UserPromptSubmit` | — | Routes heavy tasks to the LEANFLOW Team when it's on |
+| **Compaction reset** | `PreCompact` + `SessionStart` (compact) | `PostCompact` | Forgets tracked reads when context is compacted, so needed re-reads aren't blocked |
 
 - One shared script (`hooks/leanflow-hook.js`), Node.js only, no dependencies, tested on Windows, macOS and Linux.
 - **Fail-safe:** on any error, the hook allows the action and never blocks you by mistake.
 - Set the message limit with `LEANFLOW_MSG_LIMIT` (default `30`).
-- **Context-size check:** before each message, LEANFLOW reads the chat's real size from the transcript. Past `LEANFLOW_CTX_SOFT` (default `150000` tokens) it tells Claude to keep replies short, use subagents and suggest `/compact` once the task is done.
+- **Automatic size control (4.4, on by default):** before each message LEANFLOW reads the chat's real size from the transcript.
+  - **~120k tokens (`LEANFLOW_CTX_CHECKPOINT`):** Claude is told to checkpoint the brief right away, while every detail is still in the chat.
+  - **~150k (`LEANFLOW_CTX_SOFT`):** short replies, then `/compact` once the task is done.
+  - **~200k (`LEANFLOW_CTX_HARD`):** your message is blocked until you `/compact`. Press ↑ and send again to continue anyway; it asks again after another 50k. `LEANFLOW_STRICT=0` turns blocking off.
+  - **Resume guard:** resuming a chat already over 150k blocks the first message once and asks for `/compact`.
 - **Shell read guard (Claude Code):** repeated `cat`/`head`/`sed -n` of an unchanged file through the Bash tool is blocked once, like the Read tool.
-- **Output and reading checks:** a command output over `LEANFLOW_OUT_MAX` (default `5000` characters) or a 3rd file read in one turn tells Claude to trim output or use a subagent. Skipped inside subagents.
-- **Brief and resume checks:** a brief over 6,000 characters is flagged for condensing (not cut silently); resuming a chat already over 150k suggests `/compact` straight away.
-- **Strict mode (optional):** set `LEANFLOW_STRICT=1` and messages are blocked past `LEANFLOW_CTX_HARD` (default `250000`) until you run `/compact` or `/clear`. Useful if you always ignore handoffs.
+- **Big output:** a command output over `LEANFLOW_OUT_MAX` (default `5000` characters) tells Claude to trim output. **Offload (opt-in, `LEANFLOW_OFFLOAD=1`):** Bash commands are wrapped so big output is saved to `.leanflow/out/` (git-ignored, newest 50 kept) and Claude sees only errors, first and last lines and the file path; small output and exit codes are unchanged. The wrapped command still goes through Claude Code's normal permission prompt (LEANFLOW never auto-approves), so offload suits people who run with broad Bash permissions.
+- **Brief checks:** a brief over 6,000 characters is flagged for condensing (not cut silently).
+- **Session log:** each session id is appended to `~/.leanflow/sessions.log`, so `scripts/bench.js` can compare LEANFLOW on vs off from your real logs.
 - **Compact earlier (recommended):** Claude Code compacts on its own near the window limit. To make it happen sooner, set its auto-compact threshold in your environment (check the Claude Code docs for the current variable, e.g. `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`). The brief keeps state safe across compaction.
+
+## LEANFLOW Team (Claude Code)
+A token-aware dev team: the main chat plans and checks, 11 specialist agents do the heavy work in their own context and return ≤15-line reports. Off by default.
+
+```
+/leanflow:team auto          # route heavy tasks automatically (ask | always | off)
+/leanflow:team profile saver # quality | balanced (default) | saver
+/leanflow:team status
+```
+| Squad | Agents (balanced profile) |
+|---|---|
+| Leadership | main chat (Opus) · `lf-architect` (Opus) |
+| Design | `lf-designer` (Opus) · `lf-layout` (Sonnet) · `lf-animator` (Opus) |
+| Build | `lf-coder` (Opus) · `lf-backend` (Sonnet) |
+| Quality | `lf-debugger` (Opus) · `lf-tester` (Haiku) · `lf-reviewer` (Opus) |
+| Support | `lf-scout` (Haiku) · `lf-scribe` (Haiku) |
+
+- **Why it actually runs:** `auto` adds one marked line to your own `~/.claude/CLAUDE.md` (removed by `off`). Your instructions outrank Claude Code's "don't start subagents unless asked" default, which is why plain plugin nudges were ignored.
+- **Routing:** questions and small fixes stay solo (no extra cost); bugs go scout → debugger → tester; multi-area builds go scout → architect → up to 3 builders in parallel → tester ↔ debugger → reviewer → scribe. Say "solo" to skip.
+- **Token-neutral rules:** exact files instead of exploring, one shared scout run, cheapest capable model, ≤20-line tasks and ≤15-line reports, step limits per agent, max 3 at once; past 150k the saver profile is forced, past 200k the team is off.
+- Models are pinned to Claude 5.5 (`claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-5-5`). Full design: [docs/TEAM.md](docs/TEAM.md).
 
 ## Codex CLI
 Codex reads files through shell commands, so the re-read guard recognises simple read-only commands: `cat`, `head`, `tail`, `nl`, `bat`, `sed -n`, `type` and `Get-Content`, including the `bash -lc "..."` form. Anything with pipes, chains, redirects, `sed -i` or `tail -f` is never touched.

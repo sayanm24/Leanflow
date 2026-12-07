@@ -11,11 +11,15 @@ const MSG_LIMIT = parseInt(process.env.LEANFLOW_MSG_LIMIT || '30', 10);
 const BRIEF_MAX = 6000;      // chars of PROJECT_BRIEF.md injected at session start
 const BRIEF_LINE_BUDGET = 60; // brief should stay under this many lines
 const STALE_COMMITS = 5;      // commits since the brief changed before it is flagged stale
-const CTX_SOFT = parseInt(process.env.LEANFLOW_CTX_SOFT || '150000', 10); // tokens: nudge to compact
-const CTX_HARD = parseInt(process.env.LEANFLOW_CTX_HARD || '250000', 10); // tokens: strict mode blocks
-const STRICT = process.env.LEANFLOW_STRICT === '1';
+const CTX_CHECKPOINT = parseInt(process.env.LEANFLOW_CTX_CHECKPOINT || '120000', 10); // tokens: save the brief now
+const CTX_SOFT = parseInt(process.env.LEANFLOW_CTX_SOFT || '150000', 10); // tokens: nudge to compact (and resume guard)
+const CTX_HARD = parseInt(process.env.LEANFLOW_CTX_HARD || '200000', 10); // tokens: block until /compact
+const STRICT = process.env.LEANFLOW_STRICT !== '0';  // blocking is on by default since 4.4; LEANFLOW_STRICT=0 turns it off
+const REARM = 50000;          // after a block is skipped, block again after this much growth
+const OFFLOAD = process.env.LEANFLOW_OFFLOAD === '1'; // opt-in: save big Bash output to .leanflow/out (Claude Code)
+const LF_HOME = process.env.LEANFLOW_HOME || path.join(os.homedir(), '.leanflow');
+const team = require('./team.js');
 const OUT_MAX = parseInt(process.env.LEANFLOW_OUT_MAX || '5000', 10);   // chars: one command output this big gets flagged
-const READS_PER_TURN = 3;     // file reads in one user turn before nudging a subagent
 
 // Current context size = the last model request's input (fresh + cached) from the transcript. 0 if unknown.
 function contextTokens(transcript, from = 0) {
@@ -36,12 +40,16 @@ function contextTokens(transcript, from = 0) {
   return 0;
 }
 
+if (mode === 'summarize') {               // called by the offload wrapper, not by Claude Code: no stdin
+  try { summarizeFile(process.argv[3], parseInt(process.argv[4] || OUT_MAX, 10)); } catch { }
+} else {
 let raw = '';
 process.stdin.on('data', d => (raw += d)).on('end', () => {
   let input = {};
   try { input = JSON.parse(raw || '{}'); } catch { }
   try { run(input); } catch { process.exit(0); }
 });
+}
 
 function stateFile(id) {
   const dir = path.join(os.tmpdir(), 'leanflow-state');
@@ -70,7 +78,8 @@ function run(input) {
   // New chat, resume or context compaction: earlier reads may be gone, so reset read tracking.
   if (mode === 'session-start') {
     const prev = load(f);
-    save(f, { ...fresh(), messages: input.source === 'compact' ? prev.messages || 0 : 0, ctxFrom: input.source === 'compact' ? tsize(input.transcript_path) : 0 });
+    const st = { ...fresh(), messages: input.source === 'compact' ? prev.messages || 0 : 0, ctxFrom: input.source === 'compact' ? tsize(input.transcript_path) : 0 };
+    try { fs.mkdirSync(LF_HOME, { recursive: true }); fs.appendFileSync(path.join(LF_HOME, 'sessions.log'), `${input.session_id || ''}\t${new Date().toISOString()}\t${host}\n`); } catch { }
     const brief = path.join(input.cwd || process.cwd(), 'PROJECT_BRIEF.md');
     let ctx = 'LEANFLOW active.';
     if (fs.existsSync(brief)) {
@@ -94,39 +103,60 @@ function run(input) {
     // Resumed chat that is already big: every message will re-read all of it, so compact first.
     if (input.source === 'resume') {
       const k = Math.round(contextTokens(input.transcript_path) / 1000);
-      if (k * 1000 >= CTX_SOFT) ctx += `\n\nLEANFLOW: this resumed chat already carries ~${k}k tokens, and every message re-reads all of it. ` +
-        'Before doing anything else, tell the user to run /compact now (or start a new chat; the brief carries the context).';
+      if (k * 1000 >= CTX_SOFT) {
+        st.resumeBig = k;
+        ctx += `\n\nLEANFLOW: this resumed chat already carries ~${k}k tokens, and every message re-reads all of it. ` +
+          'Before doing anything else, tell the user to run /compact now (or start a new chat; the brief carries the context).';
+      }
     }
+    save(f, st);
     out({ hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: ctx } });
   }
 
   const s = load(f);
 
-  // Count user messages; nudge a handoff at the limit and every 10 messages after.
+  // Every prompt: team command, size control (checkpoint, block, resume guard), team routing, handoff nudge.
   if (mode === 'prompt') {
+    const prompt = String(input.prompt || '');
+    const cmd = team.parseCommand(prompt);
+    if (cmd) out({ hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: team.applyCommand(cmd, { home: LF_HOME }) } });
     s.messages = (s.messages || 0) + 1;
-    s.turnReads = 0; s.nudged = false;
-    save(f, s);
-    // Context size: every prompt re-reads the whole chat, so act on size, not only message count.
     const ctx = contextTokens(input.transcript_path, s.ctxFrom || 0);
     const k = Math.round(ctx / 1000);
-    if (STRICT && ctx >= CTX_HARD) {
-      out({ decision: 'block', reason:
-        `LEANFLOW strict mode: this chat is ~${k}k tokens, and every message re-reads all of it. ` +
-        'Run /compact (or /clear and paste your handoff block), then send your message again. ' +
-        'Turn strict mode off with LEANFLOW_STRICT=0.' });
+    const block = reason => { save(f, s); out({ decision: 'block', reason }); };
+    // Resumed big chat: block the first prompt once (sending it again goes through).
+    if (s.resumeBig && STRICT && host === 'claude') {
+      const k0 = s.resumeBig; s.resumeBig = 0;
+      if (!s.resumeBlocked) { s.resumeBlocked = true; s.messages--; block(
+        `LEANFLOW: this resumed chat is ~${k0}k tokens and every message re-reads all of it. Run /compact first ` +
+        '(the brief keeps the context), then send your message again. To continue anyway, press ↑ and send it again.'); }
     }
-    if (ctx >= CTX_SOFT) {
-      out({ hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext:
-        `LEANFLOW: context is ~${k}k tokens (limit ${Math.round(CTX_SOFT / 1000)}k). Every message re-reads all of it. ` +
-        'Keep replies short, send any multi-file reading to a subagent, and once the current task is finished, ' +
-        'update PROJECT_BRIEF.md and tell the user to run /compact (or /clear and paste the brief summary).' } });
+    // Hard limit: block once per 50k of growth until /compact.
+    if (STRICT && ctx >= CTX_HARD && ctx >= (s.blockedAt || 0) + REARM) {
+      s.blockedAt = ctx; s.messages--;
+      block(`LEANFLOW: this chat is ~${k}k tokens and every message re-reads all of it. Run /compact now ` +
+        '(or /clear and paste your handoff block), then send your message again. To continue anyway, press ↑ and send it again. ' +
+        'Turn blocking off with LEANFLOW_STRICT=0.');
+    }
+    const notes = [];
+    if (ctx >= CTX_CHECKPOINT && !s.checkpointed) {
+      s.checkpointed = true;
+      notes.push(`context is ~${k}k tokens. Checkpoint now: update PROJECT_BRIEF.md (status, checklist, next step; create it if missing) ` +
+        'in a few lines, then continue. When the current task is finished, tell the user to run /compact');
+    } else if (ctx >= CTX_SOFT) {
+      notes.push(`context is ~${k}k tokens (limit ${Math.round(CTX_SOFT / 1000)}k). Every message re-reads all of it. Keep replies short ` +
+        'and once the current task is finished, update PROJECT_BRIEF.md and tell the user to run /compact');
+    }
+    if (host === 'claude' && !cmd) {
+      const route = team.route(prompt, team.settings(LF_HOME), { ctx, hard: CTX_HARD, soft: CTX_SOFT });
+      if (route) notes.push(route);
     }
     if (s.messages >= MSG_LIMIT && (s.messages - MSG_LIMIT) % 10 === 0) {
-      out({ hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext:
-        `LEANFLOW: this chat has reached ${s.messages} messages. Once the current task is finished (never mid-task), ` +
-        'hand off: update PROJECT_BRIEF.md and give the user the paste-ready brief summary plus a rough token estimate.' } });
+      notes.push(`this chat has reached ${s.messages} messages. Once the current task is finished (never mid-task), ` +
+        'hand off: update PROJECT_BRIEF.md and give the user the paste-ready brief summary plus a rough token estimate');
     }
+    save(f, s);
+    if (notes.length) out({ hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: 'LEANFLOW: ' + notes.join('. ') + '.' } });
     process.exit(0);
   }
 
@@ -152,7 +182,12 @@ function run(input) {
   // Reads through shell commands (cat, sed -n, head...) in Claude Code's Bash tool and Codex: guard those too.
   if (mode === 'pre-bash') {
     const read = parseRead(input.tool_input, input.cwd || process.cwd());
-    if (!read) process.exit(0);
+    if (!read) {
+      const wrapped = OFFLOAD && host === 'claude' && wrapCommand(input.tool_input, input.cwd || process.cwd());
+      // No permissionDecision: Claude Code's normal permission prompt still applies to the wrapped command.
+      if (wrapped) out({ hookSpecificOutput: { hookEventName: 'PreToolUse', updatedInput: { ...input.tool_input, command: wrapped } } });
+      process.exit(0);
+    }
     guard(f, s, 'bash|' + read.command, read.files.map(mtimeOf).join(','), read.files.map(x => path.basename(x)).join(', '));
   }
 
@@ -162,24 +197,15 @@ function run(input) {
     const tool = input.tool_name, ti = input.tool_input || {}, notes = [];
     const r = input.tool_response;
     const size = typeof r === 'string' ? r.length : r ? String(r.stdout || '').length + String(r.stderr || '').length : 0;
-    if (tool === 'Bash' && size > OUT_MAX) notes.push(`that command printed ~${Math.round(size / 1000)}k characters, which now stays in the chat and is re-read every message. ` +
-      'From now on trim output (| tail -40, grep, --quiet, write to a file and show a summary), or run it in a subagent');
-    const isRead = tool === 'Read' || (tool === 'Bash' && parseRead(ti, input.cwd || process.cwd()));
-    if (isRead) {
-      s.turnReads = (s.turnReads || 0) + 1;
-      if (s.turnReads >= READS_PER_TURN && !s.nudged) {
-        s.nudged = true;
-        notes.push(`${s.turnReads} files read in the main chat this turn. Send further exploration to a subagent ` +
-          '(ask for paths, line ranges and a short summary), then read only the lines you will edit');
-      }
-      save(f, s);
-    }
+    if (tool === 'Bash' && size > OUT_MAX && !/LEANFLOW saved the full output/.test(String(r && r.stdout || ''))) notes.push(`that command printed ~${Math.round(size / 1000)}k characters, which now stays in the chat and is re-read every message. ` +
+      'From now on trim output (| tail -40, grep, --quiet, write to a file and show a summary), or turn on LEANFLOW_OFFLOAD=1');
     if (notes.length) out({ hookSpecificOutput: { hookEventName: 'PostToolUse', additionalContext: 'LEANFLOW: ' + notes.join('. ') + '.' } });
     process.exit(0);
   }
 
   // Context was compacted: earlier reads may be gone, so forget them.
   if (mode === 'reset') { save(f, { ...fresh(), messages: s.messages || 0, ctxFrom: tsize(input.transcript_path) }); process.exit(0); }
+
   process.exit(0);
 }
 
@@ -217,4 +243,39 @@ function parseRead(ti, cwd) {
   const files = tokens.slice(1).filter(t => !t.startsWith('-'))
     .map(t => path.resolve(cwd, t)).filter(p => { try { return fs.statSync(p).isFile(); } catch { return false; } });
   return files.length ? { command: tokens.join(' '), files } : null;
+}
+
+// ---------- opt-in output offload (Claude Code Bash) ----------
+// Wrap a command so its output goes to .leanflow/out/<time>.txt; the summarize step prints it as is when small,
+// or prints errors + first/last lines + the file path when big. The exit code is preserved.
+function wrapCommand(ti, cwd) {
+  const cmd = ti && ti.command;
+  if (typeof cmd !== 'string' || !cmd.trim() || ti.run_in_background) return null;
+  if (/LEANFLOW_WRAP|(^|\s)(>|>>|&>)\s*\S|&\s*$|\b(npm|pnpm|yarn|bun)\s+(run\s+)?(dev|start|serve)\b|\b(vite|next dev|nodemon|tail -f|watch)\b/.test(cmd)) return null;
+  if (/^\s*(cd|export|source|\.|alias|unset)\b/.test(cmd) && !/[;&|]/.test(cmd)) return null; // shell-state commands stay unwrapped
+  const dir = path.join(cwd, '.leanflow', 'out').replace(/\\/g, '/');
+  const hook = __filename.replace(/\\/g, '/');
+  return `__lf_d="${dir}"; mkdir -p "$__lf_d"; [ -f "$__lf_d/../.gitignore" ] || printf '*\\n' > "$__lf_d/../.gitignore"; ` +
+    `__lf_f="$__lf_d/$(date +%Y%m%d-%H%M%S)-$$.txt"; __lf_s='node "${hook}" summarize "$__lf_f" ${OUT_MAX}'; ` +
+    `trap 'eval "$__lf_s"' EXIT; # LEANFLOW_WRAP\n{\n${cmd}\n} > "$__lf_f" 2>&1; __lf_ec=$?; ` +
+    `trap - EXIT; eval "$__lf_s"; (exit $__lf_ec)`;   // trap covers commands that call exit
+}
+
+function summarizeFile(file, max) {
+  const text = fs.readFileSync(file, 'utf8');
+  if (text.length <= max) { process.stdout.write(text); fs.unlinkSync(file); return; }
+  const lines = text.split(/\r?\n/), cut = l => l.length > 200 ? l.slice(0, 200) + '…' : l;
+  const errors = lines.filter(l => /\b(error|fail(ed|ure)?|exception|panic|fatal|warn(ing)?)\b/i.test(l)).slice(0, 10).map(cut);
+  const rel = path.relative(process.cwd(), file) || file;
+  process.stdout.write([
+    `LEANFLOW saved the full output (${lines.length} lines, ~${Math.round(text.length / 1000)}k chars) to ${rel} instead of the chat.`,
+    `Search it (grep, tail, sed -n 'A,Bp') rather than printing it whole.`,
+    errors.length ? '--- error/warning lines ---\n' + errors.join('\n') : '',
+    '--- first lines ---\n' + lines.slice(0, 10).map(cut).join('\n'),
+    '--- last lines ---\n' + lines.slice(-20).map(cut).join('\n')
+  ].filter(Boolean).join('\n') + '\n');
+  try {                                                     // keep only the newest 50 saved outputs
+    const dir = path.dirname(file), files = fs.readdirSync(dir).sort();
+    for (const old of files.slice(0, Math.max(0, files.length - 50))) fs.unlinkSync(path.join(dir, old));
+  } catch { }
 }

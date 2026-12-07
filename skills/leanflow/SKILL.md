@@ -16,11 +16,12 @@ Same quality, less time, fewer tokens. LEANFLOW means "no waste", not "less thin
 
 ## 1b. Keep the chat small (biggest saving)
 Every message re-reads the whole chat, so anything read into it is paid for again on every later message.
-- Exploration goes to a subagent: finding where something is, reading 3+ files, broad searches, reviewing a folder. Ask it for a short answer (file paths, line ranges, a few-line summary), not file contents.
+- Exploration goes to a subagent (lf-scout when the LEANFLOW team is installed): finding where something is, reading 3+ files, broad searches. Ask for a short answer (file paths, line ranges, a few-line summary), not file contents.
+- When LEANFLOW routes a task to the team (`LEANFLOW: team … route`), follow that split: brief + exact files + ≤20-line task per agent, one owner per file, max 3 agents at once, reports ≤15 lines.
 - Read directly only when you already know the exact file and lines, or it's one small file.
 - After a subagent answers, read just the lines you will edit.
 - Trim command output: `| tail -40`, `grep`, `--quiet`, or write big output to a file and show a summary. Never print whole logs or data dumps into the chat.
-- LEANFLOW hooks flag outputs over ~5k characters and a 3rd file read in one turn; treat those as instructions, not hints.
+- LEANFLOW hooks flag outputs over ~5k characters (or save them to `.leanflow/out/` when offload is on: search that file, never print it whole). At ~120k tokens they ask for a brief checkpoint: do it right away. At ~200k they block until /compact.
 - When LEANFLOW reports a large context, finish the current task, update the brief, and tell the user to run /compact (or /clear and paste the summary).
 
 ## 2. Research: plan, then search

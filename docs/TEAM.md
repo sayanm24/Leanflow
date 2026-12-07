@@ -1,4 +1,4 @@
-# LEANFLOW Team — design (v4.4, not built yet)
+# LEANFLOW Team — design (built in v4.4.0; benchmarks pending)
 
 A token-aware dev team inside Claude Code. The main chat stays small and does the thinking; specialists do the heavy work in their own context and return short reports. Replaces the v4.3.2 subagent nudge (fired ~95 times, 4 agents used).
 
@@ -44,7 +44,7 @@ One setting overrides all three (`LEANFLOW_TEAM_MODELS`) when a newer generation
 
 ## 2. How it starts (automatic)
 
-1. **Turn on once:** `/lf:team auto` adds one line to the user's own `~/.claude/CLAUDE.md`: *"Team mode is on: for heavy tasks, delegate to the LEANFLOW team agents. This is my standing request."* User instructions outrank Claude Code's "don't start subagents unless asked" default — that is why the old plugin nudge failed and this works.
+1. **Turn on once:** `/leanflow:team auto` adds one line to the user's own `~/.claude/CLAUDE.md`: *"Team mode is on: for heavy tasks, delegate to the LEANFLOW team agents. This is my standing request."* User instructions outrank Claude Code's "don't start subagents unless asked" default — that is why the old plugin nudge failed and this works.
 2. **Classifier hook** (UserPromptSubmit) scores every message:
 
 | Signal | Points |
@@ -120,12 +120,13 @@ NEXT/RISKS: max 3 lines
 ```
 
 ## 6. What gets built (v4.4 checklist)
-- [ ] `agents/lf-*.md` × 11 with tools, model and instructions
-- [ ] `/lf:team` command (`auto | ask | off | always | profile <name>`), writes/removes the CLAUDE.md line
-- [ ] Classifier in `hooks/leanflow-hook.js` prompt mode + route injection; remove the old subagent nudge
-- [ ] Budget guard (chat size + profile switch)
-- [ ] Ownership map + worktree helper in the Lead skill
-- [ ] Tests for classifier routes, settings, CLAUDE.md line add/remove
+- [x] `agents/lf-*.md` × 11 with tools, pinned model and instructions
+- [x] `/leanflow:team` command (`auto | ask | off | always | profile <name> | status`), writes/removes the CLAUDE.md line
+- [x] Classifier (`hooks/team.js`) + route injection; old subagent nudge removed
+- [x] Budget guard (saver past 150k, solo past 200k)
+- [x] Ownership + report rules in the leanflow skill and agent files (worktree merge is done by the Lead per the rules)
+- [x] Tests for classifier routes, settings, CLAUDE.md line add/remove
+- [ ] Token logging per team task + auto→ask fallback (rule 7) — needs real usage data first
 - [ ] Team benchmark (section 8)
 
 ## 7. Expected effect (to be measured, not promised)
