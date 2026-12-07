@@ -23,5 +23,5 @@ jobs:
       - name: Release notes from CHANGELOG.md
         run: awk -v v="## ${TAG#v}" '$0==v{f=1;next} /^## /{f=0} f' CHANGELOG.md > notes.md && test -s notes.md
       - name: Build leanflow.plugin (Claude app)
-        run: zip -r leanflow.plugin .claude-plugin skills hooks README.md LICENSE
+        run: zip -r leanflow.plugin .claude-plugin skills hooks agents commands README.md LICENSE
       - run: gh release create "$TAG" leanflow.plugin --title "LEANFLOW $TAG" --notes-file notes.md --target "$(git rev-parse HEAD)"
