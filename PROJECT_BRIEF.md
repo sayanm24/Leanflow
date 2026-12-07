@@ -23,7 +23,7 @@ Token-saving workflow for AI coding tools: no-waste rules, adaptive depth, PROJE
 - [x] v4.3.1 context-size check, strict mode, subagent rule
 - [x] v4.3.2 Bash read guard (Claude Code), brief-cut + resume warnings, output check, subagent nudge; installed in Claude Code (auto-update), leanflow.plugin sent for Claude app
 - Rating ~6/10 vs rivals; comparison + 9/10 roadmap in `docs/COMPETITORS.md`
-- [ ] v4.3.3 model-routed agents (lf-scout Haiku, lf-runner Haiku, lf-worker Sonnet); plan agreed, not built
+- [ ] v4.4 LEANFLOW Team: 12-agent design in `docs/TEAM.md` (auto start via user CLAUDE.md line + classifier hook, profiles quality/balanced/saver); designed, not built. Replaces v4.3.3 routing plan and the subagent nudge
 - [ ] Real-session tests: Claude Code, Codex
 - [ ] Controlled benchmarks (early data: −72%/message fresh chats, see `docs/MEASUREMENTS.md`)
 
@@ -31,7 +31,7 @@ Token-saving workflow for AI coding tools: no-waste rules, adaptive depth, PROJE
 1. Live-test v4.3.2 for a week (Claude Code + Codex); fix anything found
 2. A/B benchmark script: read session transcripts, compare tokens with vs without LEANFLOW
 3. Auto-save big outputs to file
-4. v4.3.3 model routing (lf-scout/lf-runner Haiku, lf-worker Sonnet)
+4. v4.4 Team (docs/TEAM.md checklist) after auto size control
 5. Directory submission prep: `claude plugin validate`, README explains hooks, tidy changelog 0.4.1 → 4.3.x jump
 
 ## Gotchas
