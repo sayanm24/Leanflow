@@ -28,7 +28,19 @@ Claude Code subagents cannot start other subagents, so only the Lead dispatches.
 | `balanced` (default) | lead, architect, designer, cinematic animation, coder, debugger, reviewer | layout, micro-animation, backend | tester, scout, scribe | everyday building |
 | `saver` | lead, debugger | everything else that writes | tester, scout, scribe, reviewer → Sonnet | near the usage limit |
 
-Final model choice per role is decided by the Opus-vs-Sonnet UI benchmark (section 7).
+Final model choice per role is decided by the Opus-vs-Sonnet UI benchmark (section 8).
+
+### Model versions (pinned)
+All agents use the 5.5 generation, pinned by full ID in each `agents/lf-*.md` so they don't drift:
+| Name in this doc | Model ID |
+|---|---|
+| Opus | `claude-opus-5-5` |
+| Sonnet | `claude-sonnet-5-5` |
+| Haiku | `claude-haiku-5-5` |
+One setting overrides all three (`LEANFLOW_TEAM_MODELS`) when a newer generation ships.
+
+### Haiku agents work alone
+`lf-scout`, `lf-tester` and `lf-scribe` get only mechanical, fully specified jobs (find, run, update text) and finish them without any Opus help: no Opus pre-planning for them, no Opus re-check of their output. Their reports go straight to the Lead. If a Haiku job turns out to need judgement (unclear bug, design choice), Haiku reports `blocked` in one line and the Lead hands it to the right specialist instead of Opus "supporting" Haiku.
 
 ## 2. How it starts (automatic)
 
@@ -76,7 +88,17 @@ You ─► Lead: classify + read brief
 Example — "Build the Fandom Fest card in EUTOPIA style with stage-light animation and live chat":
 scout → architect (props + socket contract) → layout (card in EU style, Sonnet) ‖ animator (stage lights, Opus) ‖ coder (socket chat) → tester → reviewer (screenshot vs EUTOPIA style) → scribe.
 
-## 4. Team rules
+## 4. Token-neutral rules (the team must not raise total tokens)
+Goal: a team task uses **no more total tokens than the same task done solo**, and the main chat uses far fewer.
+1. **Team only when it pays.** Small tasks and questions stay solo (most messages). Bugs get 2–3 agents, full team only for multi-area builds.
+2. **No exploring.** Agents get exact files and line ranges from the Lead or one `lf-scout` run; the scout's result is shared with every agent, never repeated.
+3. **Cheapest model that can do the job.** Reading, searching, running and doc updates are Haiku; Opus only writes or decides.
+4. **Short in, short out.** Assignment ≤ 20 lines, report ≤ 15 lines. No whole files or logs in either direction.
+5. **Turn budget per agent.** scout 8, tester 6, scribe 6, layout/animator/backend 25, coder/debugger 30 tool steps; hitting it means report `partly`, not keep going.
+6. **One review, not many.** `lf-reviewer` runs once per task, only on what changed.
+7. **Measured, then enforced.** The hook logs tokens per team task; if team tasks average more total tokens than solo for 10 tasks in a row, `auto` drops to `ask` and tells the user.
+
+## 5. Team rules
 
 1. **Brief first.** Every agent reads PROJECT_BRIEF.md and its assignment, never the whole repo.
 2. **One owner per file.** The Lead's split lists files per agent; an agent that needs another's file asks the Lead instead of editing.
@@ -97,22 +119,22 @@ TESTS: pass | fail (names) | not run
 NEXT/RISKS: max 3 lines
 ```
 
-## 5. What gets built (v4.4 checklist)
+## 6. What gets built (v4.4 checklist)
 - [ ] `agents/lf-*.md` × 11 with tools, model and instructions
 - [ ] `/lf:team` command (`auto | ask | off | always | profile <name>`), writes/removes the CLAUDE.md line
 - [ ] Classifier in `hooks/leanflow-hook.js` prompt mode + route injection; remove the old subagent nudge
 - [ ] Budget guard (chat size + profile switch)
 - [ ] Ownership map + worktree helper in the Lead skill
 - [ ] Tests for classifier routes, settings, CLAUDE.md line add/remove
-- [ ] Team benchmark (section 7)
+- [ ] Team benchmark (section 8)
 
-## 6. Expected effect (to be measured, not promised)
+## 7. Expected effect (to be measured, not promised)
 - **Main chat:** stays small (reports instead of raw work) — the proven LEANFLOW saving.
 - **Speed:** parallel build phase should cut wall-clock time on multi-area tasks.
-- **Total tokens:** likely 1.2–2× solo on big tasks (agents re-read what they need); lower on small tasks because the classifier keeps them solo.
+- **Total tokens:** target is equal to or below solo (section 4). Without those rules teams usually cost 1.2–2× solo, so the benchmark checks this before release.
 - **Quality:** fresh-eyes reviewer and design-system rules should mean fewer bugs and a more consistent UI.
 
-## 7. Benchmarks before release
+## 8. Benchmarks before release
 1. **Solo vs team** on 3 multi-area tasks: wall-clock time, total tokens, main-chat peak, bugs found after.
 2. **Opus vs Sonnet for UI**: same component (e.g. Fandom Fest card in EUTOPIA style) by `lf-layout` on each model; compare screenshots blind. Sonnet keeps the layout job only if it's as good.
 3. **Classifier accuracy**: 50 real prompts from your logs → right route ≥ 90%.
