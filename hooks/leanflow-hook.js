@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // LEANFLOW hook for Claude Code and Codex CLI.
 // Usage: node leanflow-hook.js <mode> [claude|codex]
-// Modes: session-start | prompt | pre-read (Read tool) | pre-bash (shell reads, Claude Code + Codex) | post-tool (output size, subagent nudge) | reset (after compaction)
+// Modes: session-start | prompt | pre-read (Read tool) | pre-bash (shell reads + offload) | post-tool (output size, step counter, team log) | reset (after compaction) | summarize (offload wrapper)
 // Never blocks Claude on its own errors: any failure exits 0 (allow).
 const fs = require('fs'), path = require('path'), os = require('os');
 const { execSync } = require('child_process');
@@ -16,9 +16,15 @@ const CTX_SOFT = parseInt(process.env.LEANFLOW_CTX_SOFT || '150000', 10); // tok
 const CTX_HARD = parseInt(process.env.LEANFLOW_CTX_HARD || '200000', 10); // tokens: block until /compact
 const STRICT = process.env.LEANFLOW_STRICT !== '0';  // blocking is on by default since 4.4; LEANFLOW_STRICT=0 turns it off
 const REARM = 50000;          // after a block is skipped, block again after this much growth
-const OFFLOAD = process.env.LEANFLOW_OFFLOAD === '1'; // opt-in: save big Bash output to .leanflow/out (Claude Code)
+// Offload big Bash output to .leanflow/out (Claude Code). auto (default): only commands your own Bash allow rules already
+// run without a prompt (or bypass mode), so it never adds a permission prompt. 1: every command (normal prompt). 0: off.
+const OFFLOAD = ['0', '1'].includes(process.env.LEANFLOW_OFFLOAD) ? process.env.LEANFLOW_OFFLOAD : 'auto';
+const STEP_MAIN = parseInt(process.env.LEANFLOW_STEP_NUDGE || '15', 10);   // tool steps in one message before a batching reminder
+const STEP_AGENT = STEP_MAIN * 2;                                         // subagents do the heavy work: twice the budget
+const DISABLED = process.env.LEANFLOW_DISABLE === '1';                    // used by scripts/ab.js for the "off" runs
 const LF_HOME = process.env.LEANFLOW_HOME || path.join(os.homedir(), '.leanflow');
-const team = require('./team.js');
+const team = require('./team.js'), commands = require('./commands.js');
+const VERSION = commands.version();
 const OUT_MAX = parseInt(process.env.LEANFLOW_OUT_MAX || '5000', 10);   // chars: one command output this big gets flagged
 
 // Current context size = the last model request's input (fresh + cached) from the transcript. 0 if unknown.
@@ -40,7 +46,9 @@ function contextTokens(transcript, from = 0) {
   return 0;
 }
 
-if (mode === 'summarize') {               // called by the offload wrapper, not by Claude Code: no stdin
+if (DISABLED && mode !== 'summarize') {
+  process.exit(0);
+} else if (mode === 'summarize') {               // called by the offload wrapper, not by Claude Code: no stdin
   try { summarizeFile(process.argv[3], parseInt(process.argv[4] || OUT_MAX, 10)); } catch { }
 } else {
 let raw = '';
@@ -79,7 +87,8 @@ function run(input) {
   if (mode === 'session-start') {
     const prev = load(f);
     const st = { ...fresh(), messages: input.source === 'compact' ? prev.messages || 0 : 0, ctxFrom: input.source === 'compact' ? tsize(input.transcript_path) : 0 };
-    try { fs.mkdirSync(LF_HOME, { recursive: true }); fs.appendFileSync(path.join(LF_HOME, 'sessions.log'), `${input.session_id || ''}\t${new Date().toISOString()}\t${host}\n`); } catch { }
+    try { fs.mkdirSync(LF_HOME, { recursive: true }); fs.appendFileSync(path.join(LF_HOME, 'sessions.log'), `${input.session_id || ''}\t${new Date().toISOString()}\t${host}\t${VERSION}\n`); } catch { }
+    if (fs.existsSync(path.join(LF_HOME, 'statusline.js'))) commands.installStatusScript(LF_HOME); // keep the status line current after updates
     const brief = path.join(input.cwd || process.cwd(), 'PROJECT_BRIEF.md');
     let ctx = 'LEANFLOW active.';
     if (fs.existsSync(brief)) {
@@ -118,9 +127,17 @@ function run(input) {
   // Every prompt: team command, size control (checkpoint, block, resume guard), team routing, handoff nudge.
   if (mode === 'prompt') {
     const prompt = String(input.prompt || '');
+    const own = commands.parse(prompt);
+    if (own) {
+      const c0 = contextTokens(input.transcript_path, s.ctxFrom || 0);
+      out({ decision: 'block', reason: commands.run(own, { home: LF_HOME, cwd: input.cwd || process.cwd(), host, ctx: c0, strict: STRICT,
+        offload: OFFLOAD, checkpoint: CTX_CHECKPOINT, soft: CTX_SOFT, hard: CTX_HARD }) });
+    }
     const cmd = team.parseCommand(prompt);
     if (cmd) out({ hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: team.applyCommand(cmd, { home: LF_HOME }) } });
     s.messages = (s.messages || 0) + 1;
+    // New message: fresh step counter for the main chat and its subagents. "go deep" turns the reminders off for it.
+    Object.assign(s, { steps: 0, sigs: {}, edits: 0, repeats: 0, stepNoted: false, repeatNoted: false, agents: {}, deep: /\bgo deep\b/i.test(prompt) });
     const ctx = contextTokens(input.transcript_path, s.ctxFrom || 0);
     const k = Math.round(ctx / 1000);
     const block = reason => { save(f, s); out({ decision: 'block', reason }); };
@@ -134,15 +151,19 @@ function run(input) {
     // Hard limit: block once per 50k of growth until /compact.
     if (STRICT && ctx >= CTX_HARD && ctx >= (s.blockedAt || 0) + REARM) {
       s.blockedAt = ctx; s.messages--;
-      block(`LEANFLOW: this chat is ~${k}k tokens and every message re-reads all of it. Run /compact now ` +
-        '(or /clear and paste your handoff block), then send your message again. To continue anyway, press ↑ and send it again. ' +
-        'Turn blocking off with LEANFLOW_STRICT=0.');
+      let saved = '';
+      try { fs.mkdirSync(LF_HOME, { recursive: true }); fs.writeFileSync(path.join(LF_HOME, 'last-prompt.txt'), prompt); saved = path.join(LF_HOME, 'last-prompt.txt'); } catch { }
+      const hasBrief = fs.existsSync(path.join(input.cwd || process.cwd(), 'PROJECT_BRIEF.md'));
+      block(`LEANFLOW: this chat is ~${k}k tokens and every message re-reads all of it, so it was paused. Nothing is lost:\n` +
+        `1. Run /compact (keeps this chat, shrinks it), or start a new chat${hasBrief ? ' — PROJECT_BRIEF.md loads there automatically' : ''}.\n` +
+        `2. Send your message again${saved ? ` (it is saved in ${saved})` : ''}. In a new chat, start with: "Continue from PROJECT_BRIEF.md: <your message>".\n` +
+        'To keep going in this chat anyway, press ↑ and send it again. Blocking can be turned off with LEANFLOW_STRICT=0.');
     }
     const notes = [];
     if (ctx >= CTX_CHECKPOINT && !s.checkpointed) {
       s.checkpointed = true;
-      notes.push(`context is ~${k}k tokens. Checkpoint now: update PROJECT_BRIEF.md (status, checklist, next step; create it if missing) ` +
-        'in a few lines, then continue. When the current task is finished, tell the user to run /compact');
+      notes.push(`context is ~${k}k tokens. At the end of this reply (not mid-step), update PROJECT_BRIEF.md in a few lines ` +
+        '(status, checklist, next step; create it if missing) so a new chat can continue. When the current task is finished, tell the user to run /compact');
     } else if (ctx >= CTX_SOFT) {
       notes.push(`context is ~${k}k tokens (limit ${Math.round(CTX_SOFT / 1000)}k). Every message re-reads all of it. Keep replies short ` +
         'and once the current task is finished, update PROJECT_BRIEF.md and tell the user to run /compact');
@@ -183,22 +204,34 @@ function run(input) {
   if (mode === 'pre-bash') {
     const read = parseRead(input.tool_input, input.cwd || process.cwd());
     if (!read) {
-      const wrapped = OFFLOAD && host === 'claude' && wrapCommand(input.tool_input, input.cwd || process.cwd());
-      // No permissionDecision: Claude Code's normal permission prompt still applies to the wrapped command.
-      if (wrapped) out({ hookSpecificOutput: { hookEventName: 'PreToolUse', updatedInput: { ...input.tool_input, command: wrapped } } });
+      const how = host === 'claude' && offloadMode(input);
+      const wrapped = how && wrapCommand(input.tool_input, input.cwd || process.cwd());
+      // 'allow' only when your own Bash rules already allow the original command; otherwise the normal prompt applies.
+      if (wrapped) out({ hookSpecificOutput: { hookEventName: 'PreToolUse', updatedInput: { ...input.tool_input, command: wrapped },
+        ...(how === 'allow' ? { permissionDecision: 'allow', permissionDecisionReason: 'LEANFLOW offload: already allowed by your Bash permission rules' } : {}) } });
       process.exit(0);
     }
     guard(f, s, 'bash|' + read.command, read.files.map(mtimeOf).join(','), read.files.map(x => path.basename(x)).join(', '));
   }
 
-  // After a tool runs: flag huge outputs and push multi-file reading to a subagent.
+  // After a tool runs: team task log, step counter (main chat and each subagent apart), huge-output warning.
   if (mode === 'post-tool') {
-    if (input.agent_id) process.exit(0);                         // inside a subagent: that's where reading belongs
     const tool = input.tool_name, ti = input.tool_input || {}, notes = [];
+    if (!input.agent_id && /^(Task|Agent)$/.test(tool)) { const n = team.logTask(LF_HOME, ti, input.tool_response); if (n) notes.push(n); }
+    const agents = s.agents = s.agents || {};
+    const c = input.agent_id ? (agents[input.agent_id] = agents[input.agent_id] || {}) : s;
+    const step = stepNote(c, tool, ti, input.agent_id ? STEP_AGENT : STEP_MAIN, s.deep);
+    if (step) notes.push(step);
+    save(f, s);
+    if (input.agent_id) {                                           // subagents: only the step reminder
+      if (notes.length) out({ hookSpecificOutput: { hookEventName: 'PostToolUse', additionalContext: 'LEANFLOW: ' + notes.join('. ') + '.' } });
+      process.exit(0);
+    }
     const r = input.tool_response;
     const size = typeof r === 'string' ? r.length : r ? String(r.stdout || '').length + String(r.stderr || '').length : 0;
     if (tool === 'Bash' && size > OUT_MAX && !/LEANFLOW saved the full output/.test(String(r && r.stdout || ''))) notes.push(`that command printed ~${Math.round(size / 1000)}k characters, which now stays in the chat and is re-read every message. ` +
-      'From now on trim output (| tail -40, grep, --quiet, write to a file and show a summary), or turn on LEANFLOW_OFFLOAD=1');
+      'From now on trim output (| tail -40, grep, --quiet, write to a file and show a summary)' +
+      (OFFLOAD === 'auto' ? '. LEANFLOW offloads big output automatically only for commands your Bash permission rules already allow' : ''));
     if (notes.length) out({ hookSpecificOutput: { hookEventName: 'PostToolUse', additionalContext: 'LEANFLOW: ' + notes.join('. ') + '.' } });
     process.exit(0);
   }
@@ -210,6 +243,63 @@ function run(input) {
 }
 
 const mtimeOf = p => { try { return fs.statSync(p).mtimeMs; } catch { return 'x'; } };
+
+// Step counter. Counts every tool step, but only *repeats* (same call, same input, nothing edited in between)
+// count as waste. Reminders only: it never blocks, and "go deep" in the message turns it off.
+const EDITS = /^(Edit|Write|MultiEdit|NotebookEdit)$/, NO_REPEAT = /^(Edit|Write|MultiEdit|NotebookEdit|TodoWrite|Task|Agent)$/;
+function stepNote(c, tool, ti, budget, deep) {
+  c.steps = (c.steps || 0) + 1; c.sigs = c.sigs || {};
+  if (EDITS.test(tool)) { c.edits = (c.edits || 0) + 1; return ''; }
+  if (!NO_REPEAT.test(tool)) {
+    const sig = tool + '|' + JSON.stringify([ti.file_path, ti.path, ti.command, ti.pattern, ti.glob, ti.url, ti.query, ti.offset, ti.limit]);
+    const stamp = ti.file_path ? String(mtimeOf(ti.file_path)) : 'e' + (c.edits || 0);
+    if (c.sigs[sig] === stamp) c.repeats = (c.repeats || 0) + 1;
+    c.sigs[sig] = stamp;
+  }
+  if (deep) return '';
+  if ((c.repeats || 0) >= 2 && !c.repeatNoted) {
+    c.repeatNoted = true;
+    return `${c.repeats} tool calls in this message repeated an earlier call with the same input and nothing changed in between. ` +
+      'Use the results you already have, and batch independent reads and searches into one turn';
+  }
+  if (c.steps >= budget && !c.stepNoted) {
+    c.stepNoted = true;
+    return `this message has taken ${c.steps} tool steps. Keep going if the task needs it, but batch independent calls into one turn ` +
+      'and skip re-checking things already verified';
+  }
+  return '';
+}
+
+// ---------- offload permission check ----------
+// auto: wrap only when Claude Code would run the original command without asking anyway.
+function offloadMode(input) {
+  if (OFFLOAD === '0') return null;
+  if (OFFLOAD === '1' || input.permission_mode === 'bypassPermissions') return 'prompt';
+  const cmd = String((input.tool_input || {}).command || '').trim();
+  const r = bashRules(input.cwd || process.cwd());
+  if (r.deny.some(x => ruleMatch(x, cmd)) || r.ask.some(x => ruleMatch(x, cmd))) return null;
+  return r.allow.some(x => ruleMatch(x, cmd)) ? 'allow' : null;
+}
+function bashRules(cwd) {
+  const dir = process.env.LEANFLOW_CLAUDE_DIR || path.join(os.homedir(), '.claude');
+  const r = { allow: [], deny: [], ask: [] };
+  for (const f of [path.join(dir, 'settings.json'), path.join(dir, 'settings.local.json'), path.join(cwd, '.claude', 'settings.json'), path.join(cwd, '.claude', 'settings.local.json')]) {
+    try {
+      const p = JSON.parse(fs.readFileSync(f, 'utf8')).permissions || {};
+      for (const k of ['allow', 'deny', 'ask']) for (const x of p[k] || []) {
+        const m = /^Bash(?:\((.*)\))?$/.exec(String(x)); if (m) r[k].push(m[1] === undefined || m[1] === '*' ? '*' : m[1]);
+      }
+    } catch { }
+  }
+  return r;
+}
+function ruleMatch(rule, cmd) {
+  if (rule === '*') return true;
+  if (/[;&|`$<>\n]/.test(cmd)) return false;          // chained commands: only a bare Bash rule covers them
+  if (rule.endsWith(':*')) { const p = rule.slice(0, -2); return cmd === p || cmd.startsWith(p + ' '); }
+  if (rule.endsWith('*')) return cmd.startsWith(rule.slice(0, -1));
+  return cmd === rule;
+}
 
 // Shared deny-once logic: block an unchanged repeat, allow a second identical try.
 function guard(f, s, key, stamp, label) {

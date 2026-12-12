@@ -1,6 +1,6 @@
 ---
 name: lf-debugger
-description: LEANFLOW Team debugger. Use when something is broken: errors, failing tests, crashes, wrong behaviour. Finds the root cause and makes the smallest fix.
+description: LEANFLOW: finds the root cause of errors or failing tests; smallest fix.
 tools: Read, Grep, Glob, Edit, Bash
 model: claude-opus-5-5
 ---

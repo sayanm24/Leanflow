@@ -71,6 +71,37 @@ function applyCommand(cmd, { home }) {
   } catch (e) { return 'LEANFLOW team: could not save settings (' + e.message + '). Tell the user in one line.'; }
 }
 
+// ---------- token log per team task + auto fallback ----------
+// Each finished Task/Agent call is logged to ~/.leanflow/team.log (time, agent, tokens). If the last 5 team tasks
+// all cost more than LEANFLOW_TEAM_MAX tokens, auto/always mode drops back to ask so the team can't quietly cost more.
+const TEAM_MAX = () => parseInt(process.env.LEANFLOW_TEAM_MAX || '400000', 10);
+function taskTokens(resp) {
+  try {
+    let r = resp; if (typeof r === 'string') { try { r = JSON.parse(r); } catch { return 0; } }
+    if (!r || typeof r !== 'object') return 0;
+    if (r.totalTokens) return r.totalTokens;
+    const u = r.usage; if (!u) return 0;
+    return (u.input_tokens || 0) + (u.output_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0);
+  } catch { return 0; }
+}
+function readTeamLog(home) {
+  try {
+    return fs.readFileSync(path.join(home, 'team.log'), 'utf8').split('\n').filter(Boolean)
+      .map(l => { const c = l.split('\t'); return { time: c[0], agent: c[1], tokens: +c[2] || 0 }; });
+  } catch { return []; }
+}
+function logTask(home, ti, resp) {
+  const agent = String((ti && ti.subagent_type) || 'general-purpose'), tokens = taskTokens(resp);
+  try { fs.mkdirSync(home, { recursive: true }); fs.appendFileSync(path.join(home, 'team.log'), `${new Date().toISOString()}\t${agent}\t${tokens}\n`); } catch { }
+  const set = settings(home);
+  if ((set.mode !== 'auto' && set.mode !== 'always') || process.env.LEANFLOW_TEAM) return '';
+  const recent = readTeamLog(home).filter(r => /(^|:)lf-/.test(r.agent) && r.tokens > 0).slice(-5);
+  if (recent.length < 5 || !recent.every(r => r.tokens > TEAM_MAX())) return '';
+  applyCommand({ mode: 'ask' }, { home });
+  return `the last 5 team tasks each used over ${Math.round(TEAM_MAX() / 1000)}k tokens, so team mode was switched from ${set.mode} to ask. ` +
+    'Tell the user in one line (they can turn it back on with /leanflow:team auto)';
+}
+
 // ---------- classifier ----------
 const WORDS = {
   build: /\b(build|create|make|implement|add|develop|redesign|rebuild|refactor|migrate|set ?up|scaffold)\b/i,
@@ -129,7 +160,7 @@ function route(prompt, set, { ctx = 0, hard = 200000, soft = 150000 } = {}) {
     'if the user says "solo", do it yourself';
 }
 
-module.exports = { MODES, PROFILES, MODELS, modelFor, settings, parseCommand, applyCommand, setClaudeMd, classify, route, MARK_START, MARK_END };
+module.exports = { MODES, PROFILES, MODELS, modelFor, settings, parseCommand, applyCommand, setClaudeMd, classify, route, MARK_START, MARK_END, logTask, readTeamLog, taskTokens };
 
 // Terminal fallback: node hooks/team.js auto | off | profile saver | status
 if (require.main === module) {

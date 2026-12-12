@@ -1,6 +1,6 @@
 ---
 name: lf-architect
-description: LEANFLOW Team architect. Use for big multi-part tasks before any building: splits the work into pieces, assigns files, and fixes the shared contracts (types, props, API shapes) so parallel agents fit together.
+description: LEANFLOW: splits big multi-part tasks, assigns files, fixes shared contracts before building.
 tools: Read, Grep, Glob, Write
 model: claude-opus-5-5
 ---

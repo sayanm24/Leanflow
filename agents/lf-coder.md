@@ -1,6 +1,6 @@
 ---
 name: lf-coder
-description: LEANFLOW Team coder. Use for application logic: features, state, data flow, hooks, integrations and wiring UI to data.
+description: LEANFLOW: app logic: features, state, data flow, wiring UI to data.
 tools: Read, Grep, Glob, Edit, Write, Bash
 model: claude-opus-5-5
 ---

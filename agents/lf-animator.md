@@ -1,6 +1,6 @@
 ---
 name: lf-animator
-description: LEANFLOW Team animator. Use for animation and motion: cinematic scenes, page and scroll transitions, micro-interactions, hover and loading effects.
+description: LEANFLOW: animation and motion: transitions, scroll, hover, loading effects.
 tools: Read, Grep, Glob, Edit, Write
 model: claude-opus-5-5
 ---

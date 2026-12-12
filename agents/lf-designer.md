@@ -1,6 +1,6 @@
 ---
 name: lf-designer
-description: LEANFLOW Team designer. Use when a task needs a new look or design system: sets visual direction, design tokens (colours, type, spacing, radius, shadows) and builds the hero or key screen.
+description: LEANFLOW: visual direction and design tokens for a new look; builds the key screen.
 tools: Read, Grep, Glob, Edit, Write
 model: claude-opus-5-5
 ---

@@ -42,7 +42,7 @@
     ],
     "PostToolUse": [
       {
-        "matcher": "Read|Bash",
+        "matcher": "*",
         "hooks": [
           {
             "type": "command",

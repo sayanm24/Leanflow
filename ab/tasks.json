@@ -1,0 +1,7 @@
+[
+  { "id": "fix-total", "prompt": "The cart total is wrong when an item has a quantity above 1. Find and fix the bug, and add a test for it.", "check": "checks/fix-total.test.js" },
+  { "id": "discount", "prompt": "Add discount codes: applyDiscount(cart, code) exported from src/cart.js, returning the new total in cents. SAVE10 takes 10% off (rounded), FLAT5 takes 500 cents off but never below 0, and unknown codes throw an error. Add tests.", "check": "checks/discount.test.js" },
+  { "id": "format-refactor", "prompt": "Price formatting is duplicated across several files. Move it into one function formatPrice(cents) in src/format.js that returns strings like $12.34, use it everywhere, and keep all tests passing.", "check": "checks/format-refactor.test.js" },
+  { "id": "inventory-tests", "prompt": "Write tests for src/inventory.js covering reserve, release and lowStock, including the error cases. Put them in test/inventory.test.js and make sure they pass.", "check": "checks/inventory-tests.test.js" },
+  { "id": "explain", "prompt": "Explain how checkout works, from adding items to the receipt, and list the 3 biggest risks in this code. Do not change any files.", "check": "nochange" }
+]

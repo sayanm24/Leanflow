@@ -1,6 +1,17 @@
 # Changelog
 > Version numbers jumped from 0.4.1 to 4.3.1 on purpose (author's choice); there are no 1.x–4.2 releases.
 
+## 4.4.1
+Aimed at the two leaks the 4.4.0 logs showed (more model calls per message, big output still entering the chat) and at proof.
+- **Step counter:** per message, main chat and each subagent counted apart. One reminder when calls repeat with nothing changed, one at 15 steps (subagents 30). Never blocks; `go deep` turns it off. `LEANFLOW_STEP_NUDGE`
+- **Offload on by default (`auto`):** wraps only commands your own Bash allow rules already allow (or bypass mode), so it adds no permission prompts; every error/warning line is kept in the summary. `LEANFLOW_OFFLOAD=1` = every command, `0` = off
+- **Gentler 200k block:** the paused message is saved to `~/.leanflow/last-prompt.txt` and the note says exactly how to continue; the 120k checkpoint now happens at the end of a reply, not mid-step
+- **New commands (answered by the hook, no model tokens):** `/leanflow:stats [days]`, `/leanflow:doctor`, `/leanflow:statusline on|off`
+- **Team token log + fallback:** `~/.leanflow/team.log`; 5 team tasks in a row over `LEANFLOW_TEAM_MAX` (400k) switch auto back to ask
+- **`scripts/ab.js`:** A/B test, 5 fixed tasks on `ab/fixture`, hooks off vs on, tokens + hidden checks + blind review score, quality gate (exit 1 on any drop). `LEANFLOW_DISABLE=1` turns all hooks off
+- **Version tagging:** `sessions.log` records the LEANFLOW version; `bench.js --by version`. Bench core moved to `hooks/bench.js`
+- Agent descriptions halved (1,710 → 845 characters, loaded into every call); PostToolUse now runs for all tools; 52 tests
+
 ## 4.4.0
 - **Automatic size control (on by default):** brief checkpoint at ~120k tokens, prompt blocked at ~200k until `/compact` (resend to continue; re-arms every +50k), resumed chats over 150k blocked once. `LEANFLOW_STRICT=0` turns blocking off. Measured logs showed warnings alone were often ignored
 - **Output offload (opt-in, `LEANFLOW_OFFLOAD=1`):** big Bash output is saved to `.leanflow/out/` and Claude sees errors, first/last lines and the path; exit codes kept; normal permission prompts still apply

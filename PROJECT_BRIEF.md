@@ -4,7 +4,8 @@
 Token-saving workflow for AI coding tools: no-waste rules, adaptive depth, PROJECT_BRIEF.md, auto handoff, plus hooks that enforce them. One shared Node hook script for Claude Code and Codex CLI. MIT, github.com/sayanm24/Leanflow.
 
 ## How to run
-- Tests: `node scripts/validate.js && node --test test/hook.test.js` (38 tests, CI on Win/macOS/Linux)
+- Tests: `node scripts/validate.js && node --test test/hook.test.js` (52 tests, CI on Win/macOS/Linux)
+- Quality A/B: `node scripts/ab.js --runs 3` (needs `claude` on PATH; fails on any quality drop)
 - Install: Claude Code `/plugin marketplace add sayanm24/Leanflow`; Codex `node codex/install.js --global` (every chat) or `<proj>`
 - Release: bump `.claude-plugin/plugin.json` + CHANGELOG, then `git tag vX.Y.Z && git push --tags` (release.yml publishes notes + leanflow.plugin). Or Actions > release > Run workflow (tag + optional commit; creates the tag).
 
@@ -14,7 +15,9 @@ Token-saving workflow for AI coding tools: no-waste rules, adaptive depth, PROJE
 - `codex/` — install.js + hooks.template.json
 - `skills/` — leanflow, leanflow-brief, leanflow-handoff
 - `hooks/team.js` — team settings, /leanflow:team, classifier; `agents/lf-*.md` (11), `commands/team.md`
-- `scripts/bench.js` — on/off or date-split benchmark from ~/.claude/projects logs
+- `hooks/bench.js` (core) + `scripts/bench.js` (CLI, `--by version`) — measured numbers from ~/.claude/projects logs
+- `hooks/commands.js` — /leanflow:stats, doctor, statusline (hook answers, no tokens); `hooks/statusline.js`
+- `scripts/ab.js` + `ab/` (fixture, tasks.json, hidden checks) — A/B test with quality gate
 - `templates/AGENTS.md` — rules for tools without hooks
 - `.github/workflows/test.yml`, `release.yml`
 
@@ -26,13 +29,14 @@ Token-saving workflow for AI coding tools: no-waste rules, adaptive depth, PROJE
 - [x] v4.3.2 Bash read guard (Claude Code), brief-cut + resume warnings, output check, subagent nudge; installed in Claude Code (auto-update), leanflow.plugin sent for Claude app
 - Rating ~6/10 vs rivals; comparison + 9/10 roadmap in `docs/COMPETITORS.md`
 - [x] v4.4.0 auto size control, opt-in offload, LEANFLOW Team (11 agents, /leanflow:team), bench.js; subagent nudge removed
+- [x] v4.4.1 step counter, offload auto (default), gentler block, stats/doctor/statusline, team log + fallback, version tags, ab.js, short agent descriptions
 - [ ] Real-session tests: Claude Code, Codex
 - [ ] Controlled benchmarks (early data: −72%/message fresh chats, see `docs/MEASUREMENTS.md`)
 
 ## Next steps
-1. Tag v4.4.0 (release workflow); live-test size control + `/leanflow:team auto` in real Claude Code chats
-2. Run `node scripts/bench.js --split <4.4.0 install date>` after a week
-3. Controlled A/B (same 3–5 tasks, off vs on; solo vs team; Opus vs Sonnet UI) → README table
+1. Release v4.4.1 (Actions > release > Run workflow, tag v4.4.1); update in Claude Code
+2. Run `node scripts/ab.js --runs 3` → put the table in README (rating proof)
+3. Use it a week, then `/leanflow:stats 7`; check calls per message fell from 7.9
 4. Marketplace: `claude plugin validate`, demo GIF, submit
 
 ## Gotchas

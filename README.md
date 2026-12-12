@@ -94,12 +94,15 @@ Instructions are a *promise*: a model usually follows them, but it can slip. Hoo
 - **Automatic size control (4.4, on by default):** before each message LEANFLOW reads the chat's real size from the transcript.
   - **~120k tokens (`LEANFLOW_CTX_CHECKPOINT`):** Claude is told to checkpoint the brief right away, while every detail is still in the chat.
   - **~150k (`LEANFLOW_CTX_SOFT`):** short replies, then `/compact` once the task is done.
-  - **~200k (`LEANFLOW_CTX_HARD`):** your message is blocked until you `/compact`. Press ↑ and send again to continue anyway; it asks again after another 50k. `LEANFLOW_STRICT=0` turns blocking off.
+  - **~200k (`LEANFLOW_CTX_HARD`):** your message is paused until you `/compact` or start a new chat. Nothing is lost: the message is saved to `~/.leanflow/last-prompt.txt` and the note tells you exactly how to continue (the brief loads in a new chat by itself). Press ↑ and send again to continue anyway; it asks again after another 50k. `LEANFLOW_STRICT=0` turns blocking off.
   - **Resume guard:** resuming a chat already over 150k blocks the first message once and asks for `/compact`.
 - **Shell read guard (Claude Code):** repeated `cat`/`head`/`sed -n` of an unchanged file through the Bash tool is blocked once, like the Read tool.
-- **Big output:** a command output over `LEANFLOW_OUT_MAX` (default `5000` characters) tells Claude to trim output. **Offload (opt-in, `LEANFLOW_OFFLOAD=1`):** Bash commands are wrapped so big output is saved to `.leanflow/out/` (git-ignored, newest 50 kept) and Claude sees only errors, first and last lines and the file path; small output and exit codes are unchanged. The wrapped command still goes through Claude Code's normal permission prompt (LEANFLOW never auto-approves), so offload suits people who run with broad Bash permissions.
+- **Big output:** a command output over `LEANFLOW_OUT_MAX` (default `5000` characters) tells Claude to trim output.
+- **Offload (on by default since 4.4.1, Claude Code):** Bash commands are wrapped so big output is saved to `.leanflow/out/` (git-ignored, newest 50 kept) and Claude sees every error/warning line, the first and last lines and the file path; small output and exit codes are unchanged. `LEANFLOW_OFFLOAD` = `auto` (default) wraps only commands that would run without a prompt anyway: in bypass mode, or when the command matches one of **your own** `Bash(...)` allow rules (and no deny/ask rule) in `~/.claude/settings*.json` or the project's `.claude/settings*.json`. Then LEANFLOW approves the wrapped version, which is the same command you already allowed plus output saving. Anything else is left untouched, so you see the normal prompt with the original command. `1` wraps every command (the normal prompt shows the wrapper); `0` turns offload off.
+- **Step counter:** counts the tool steps for each message, separately for the main chat and each subagent. When the same call is repeated with nothing changed in between (same search, same command with no edit since), Claude gets one reminder to use what it already has and batch independent calls. After 15 steps (`LEANFLOW_STEP_NUDGE`; subagents get 30) it gets one reminder to batch. Reminders only, never blocks; saying `go deep` turns them off for that message.
+- **Team log:** every subagent task's token count goes to `~/.leanflow/team.log`. If team mode is `auto`/`always` and the last 5 LEANFLOW team tasks each cost over `LEANFLOW_TEAM_MAX` (default 400k), it switches back to `ask` and says so.
 - **Brief checks:** a brief over 6,000 characters is flagged for condensing (not cut silently).
-- **Session log:** each session id is appended to `~/.leanflow/sessions.log`, so `scripts/bench.js` can compare LEANFLOW on vs off from your real logs.
+- **Session log:** each session id and the LEANFLOW version are appended to `~/.leanflow/sessions.log`, so `/leanflow:stats` and `scripts/bench.js --by version` compare versions and LEANFLOW on vs off from your real logs.
 - **Compact earlier (recommended):** Claude Code compacts on its own near the window limit. To make it happen sooner, set its auto-compact threshold in your environment (check the Claude Code docs for the current variable, e.g. `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`). The brief keeps state safe across compaction.
 
 ## LEANFLOW Team (Claude Code)
@@ -157,9 +160,23 @@ Why global matters: Codex picks skills on its own, so `@leanflow` alone isn't gu
 | `set up LEANFLOW brief` | Create or update PROJECT_BRIEF.md |
 | `handoff` | Wrap up now with a paste-ready summary |
 | `/explain-usage` | Exact token breakdown (Claude app) |
+| `/leanflow:stats [days]` | Claude Code: your measured tokens per message, chat size and calls, per LEANFLOW version and without it (default 30 days). Answered by the hook, so it costs no tokens |
+| `/leanflow:doctor` | Claude Code: checks version, hooks, data folder, brief, size control, offload, team and status line |
+| `/leanflow:statusline on\|off` | Claude Code: shows the model and this chat's size in the status bar (green / amber at the checkpoint / red at the block). Never replaces a status line you already have |
+| `/leanflow:team …` | Claude Code: agent team on/off and model profile (see LEANFLOW Team) |
+
+### Quality check: the A/B test
+Saving tokens is only worth it if the work stays as good. `node scripts/ab.js` runs 5 fixed tasks (fix a bug, add a feature, refactor, write tests, explain without editing) on the same small project, once with LEANFLOW's hooks off and once on. For each run it records:
+- **tokens, turns and cost** (from Claude Code's own JSON output),
+- a **hidden check**: tests the run never saw, copied in afterwards (for the explain task: no files changed),
+- a **blind review score** (1–10) from a separate Claude run that isn't told which side it is grading.
+
+It prints a table, saves `ab-results/ab-<time>.md` and `.json`, and **fails (exit 1) if LEANFLOW on passes fewer hidden checks or its review score drops by more than 0.5**. Each run works in a throwaway copy with `--dangerously-skip-permissions`, so it never touches your projects. Use `--runs 3` before trusting a number; `--model`, `--tasks`, `--no-review` are optional. Limit: "off" disables the hooks, but the skill can still load; uninstall LEANFLOW for a fully clean baseline.
 
 ### Dev tools
 ```
+node scripts/ab.js --runs 3         # A/B test: tokens + quality, off vs on
+node scripts/bench.js --by version  # measured numbers from your real logs
 node scripts/validate.js            # check plugin structure
 node scripts/measure.js <project>   # brief size + token estimate
 node --test test/hook.test.js       # run hook tests

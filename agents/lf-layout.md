@@ -1,6 +1,6 @@
 ---
 name: lf-layout
-description: LEANFLOW Team layout builder. Use to build screens, pages and components in the existing design style, including responsive behaviour.
+description: LEANFLOW: builds screens and components in the existing style, responsive.
 tools: Read, Grep, Glob, Edit, Write
 model: claude-sonnet-5-5
 ---

@@ -1,6 +1,6 @@
 ---
 name: lf-scribe
-description: LEANFLOW Team scribe. Use at the end of a task: updates PROJECT_BRIEF.md (status, checklist, next steps), the changelog and README where the change affects them.
+description: LEANFLOW: updates PROJECT_BRIEF.md, changelog and README at the end of a task.
 tools: Read, Edit, Write
 model: claude-haiku-5-5
 ---

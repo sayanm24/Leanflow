@@ -1,6 +1,6 @@
 ---
 name: lf-reviewer
-description: LEANFLOW Team reviewer. Use once per task, after building and testing: fresh-eyes review of the changed code and UI against the brief, contracts and design tokens. Read-only.
+description: LEANFLOW: read-only review of changed code against brief and contracts, once per task.
 tools: Read, Grep, Glob, Bash
 model: claude-opus-5-5
 ---

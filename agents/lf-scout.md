@@ -1,6 +1,6 @@
 ---
 name: lf-scout
-description: LEANFLOW Team scout. Use first on unfamiliar code: finds where things are defined or handled and returns paths, line ranges and a short summary, never whole files.
+description: LEANFLOW: finds where things are in unfamiliar code; returns paths and line ranges, not files.
 tools: Read, Grep, Glob
 model: claude-haiku-5-5
 ---

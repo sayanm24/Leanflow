@@ -7,6 +7,8 @@ const fs = require('node:fs'), path = require('node:path'), os = require('node:o
 const HOOK = path.join(__dirname, '..', 'hooks', 'leanflow-hook.js');
 process.env.LEANFLOW_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'lf-home-'));
 process.env.LEANFLOW_CLAUDE_MD = path.join(process.env.LEANFLOW_HOME, 'CLAUDE.md');
+process.env.LEANFLOW_CLAUDE_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'lf-claude-'));
+delete process.env.LEANFLOW_OFFLOAD; delete process.env.LEANFLOW_DISABLE;
 delete process.env.LEANFLOW_TEAM; delete process.env.LEANFLOW_STRICT;
 const run = (mode, input, env = {}, host = 'claude') => {
   const r = spawnSync(process.execPath, [HOOK, mode, host], { input: typeof input === 'string' ? input : JSON.stringify(input), env: { ...process.env, ...env } });
@@ -150,7 +152,7 @@ test('small context: no nudge', () => {
 
 test('large context: compact nudge', () => {
   const o = run('prompt', { session_id: sid(), transcript_path: transcript(180000) });
-  assert.match(o.hookSpecificOutput.additionalContext, /~180k tokens[\s\S]*Checkpoint now/);
+  assert.match(o.hookSpecificOutput.additionalContext, /~180k tokens[\s\S]*update PROJECT_BRIEF\.md in a few lines/);
 });
 
 test('blocking is on by default past the hard limit; LEANFLOW_STRICT=0 turns it off', () => {
@@ -213,7 +215,7 @@ const ctxOf = o => o && o.hookSpecificOutput && o.hookSpecificOutput.additionalC
 
 test('checkpoint at ~120k, only once per chat', () => {
   const s0 = sid(), t = transcript(130000);
-  assert.match(ctxOf(run('prompt', { session_id: s0, transcript_path: t })), /Checkpoint now: update PROJECT_BRIEF\.md/);
+  assert.match(ctxOf(run('prompt', { session_id: s0, transcript_path: t })), /At the end of this reply \(not mid-step\), update PROJECT_BRIEF\.md/);
   assert.doesNotMatch(ctxOf(run('prompt', { session_id: s0, transcript_path: t })) || '', /Checkpoint/);
 });
 
@@ -242,10 +244,10 @@ test('hooks.json wires PreCompact to reset', () => {
   assert.match(JSON.stringify(h.PreCompact), /leanflow-hook\.js\\?" reset/);
 });
 
-// ---------- v4.4: opt-in output offload ----------
+// ---------- v4.4: output offload ----------
 const bashOk = spawnSync('bash', ['-c', 'echo ok']).status === 0;
 
-test('offload is off by default', () => {
+test('offload auto: no Bash allow rule means no wrap (no extra prompt)', () => {
   assert.strictEqual(run('pre-bash', { session_id: sid(), cwd: tmp(), tool_input: { command: 'npm test' } }), null);
 });
 
@@ -359,4 +361,138 @@ test('team: plain /team only for our words; terminal fallback works', () => {
   const r = spawnSync(process.execPath, [path.join(__dirname, '..', 'hooks', 'team.js'), 'profile', 'quality'], { encoding: 'utf8', env: { ...process.env, LEANFLOW_HOME: home } });
   assert.match(r.stdout, /profile quality/);
   assert.strictEqual(JSON.parse(fs.readFileSync(path.join(home, 'config.json'), 'utf8')).profile, 'quality');
+});
+
+// ---------- v4.4.1 ----------
+const writeSettings = (dir, perms) => { fs.mkdirSync(path.join(dir, '.claude'), { recursive: true }); fs.writeFileSync(path.join(dir, '.claude', 'settings.json'), JSON.stringify({ permissions: perms })); };
+
+test('offload auto: wraps and allows only what your own Bash rules already allow', () => {
+  const dir = tmp(); writeSettings(dir, { allow: ['Bash(npm test:*)', 'Bash(git status)'], deny: ['Bash(npm test --danger)'] });
+  const go = command => run('pre-bash', { session_id: sid(), cwd: dir, tool_input: { command } });
+  const a = go('npm test -- --runInBand').hookSpecificOutput;
+  assert.strictEqual(a.permissionDecision, 'allow');
+  assert.match(a.updatedInput.command, /LEANFLOW_WRAP\n\{\nnpm test -- --runInBand\n\}/);
+  assert.strictEqual(go('git status').hookSpecificOutput.permissionDecision, 'allow');
+  for (const c of ['npm install', 'npm test --danger', 'npm test && rm -rf x', 'git status --short']) assert.strictEqual(go(c), null, c);
+});
+
+test('offload: bypass mode wraps without a decision, LEANFLOW_OFFLOAD=0 turns it off', () => {
+  const dir = tmp();
+  const o = run('pre-bash', { session_id: sid(), cwd: dir, permission_mode: 'bypassPermissions', tool_input: { command: 'npm test' } });
+  assert.strictEqual(o.hookSpecificOutput.permissionDecision, undefined);
+  assert.ok(o.hookSpecificOutput.updatedInput.command.includes('LEANFLOW_WRAP'));
+  writeSettings(dir, { allow: ['Bash'] });
+  assert.strictEqual(run('pre-bash', { session_id: sid(), cwd: dir, tool_input: { command: 'npm test' } }, { LEANFLOW_OFFLOAD: '0' }), null);
+});
+
+test('step counter: reminds on repeated calls once, never blocks, edits reset repeats', () => {
+  const s = sid(), dir = tmp();
+  run('prompt', { session_id: s, prompt: 'fix it', cwd: dir });
+  const g = { session_id: s, tool_name: 'Grep', tool_input: { pattern: 'total' }, tool_response: 'x' };
+  assert.strictEqual(run('post-tool', g), null);
+  assert.strictEqual(run('post-tool', g), null);                          // first repeat: quiet
+  const o = run('post-tool', g);
+  assert.match(o.hookSpecificOutput.additionalContext, /repeated an earlier call/);
+  assert.strictEqual(o.decision, undefined);
+  assert.strictEqual(run('post-tool', g), null, 'only one reminder per message');
+  // new message: an edit in between means a repeated test run is not waste
+  run('prompt', { session_id: s, prompt: 'again', cwd: dir });
+  const t = { session_id: s, tool_name: 'Bash', tool_input: { command: 'npm test' }, tool_response: { stdout: 'ok' } };
+  for (let i = 0; i < 3; i++) { assert.strictEqual(run('post-tool', t), null); run('post-tool', { session_id: s, tool_name: 'Edit', tool_input: { file_path: path.join(dir, 'a.js') } }); }
+});
+
+test('step counter: budget reminder at 15 main steps, subagents get their own 30, go deep turns it off', () => {
+  const s = sid();
+  run('prompt', { session_id: s, prompt: 'build it' });
+  const step = (i, extra = {}) => run('post-tool', { session_id: s, tool_name: 'Read', tool_input: { file_path: '/nope/' + i }, tool_response: 'x', ...extra });
+  for (let i = 1; i < 15; i++) assert.strictEqual(step(i), null);
+  assert.match(step(15).hookSpecificOutput.additionalContext, /15 tool steps/);
+  for (let i = 1; i < 30; i++) assert.strictEqual(step('a' + i, { agent_id: 'ag1' }), null, 'subagent ' + i);
+  assert.match(step('a30', { agent_id: 'ag1' }).hookSpecificOutput.additionalContext, /30 tool steps/);
+  run('prompt', { session_id: s, prompt: 'go deep on this one' });
+  for (let i = 1; i <= 20; i++) assert.strictEqual(step('d' + i), null);
+});
+
+test('team: each task is logged; 5 costly team tasks switch auto back to ask', () => {
+  const home = tmp(), env = { LEANFLOW_HOME: home, LEANFLOW_TEAM_MAX: '1000' }, s = sid();
+  run('prompt', { session_id: s, prompt: '/leanflow:team auto' }, env);
+  const task = n => run('post-tool', { session_id: s, tool_name: 'Task', tool_input: { subagent_type: 'leanflow:lf-coder' }, tool_response: { totalTokens: n } }, env);
+  for (let i = 0; i < 4; i++) assert.strictEqual(task(5000), null);
+  assert.match(task(5000).hookSpecificOutput.additionalContext, /switched from auto to ask/);
+  assert.strictEqual(require('../hooks/team.js').settings(home).mode, 'ask');
+  assert.strictEqual(fs.readFileSync(path.join(home, 'team.log'), 'utf8').trim().split('\n').length, 5);
+});
+
+test('hard block saves the message and explains how to continue', () => {
+  const dir = tmp(), home = tmp(), t = path.join(dir, 't.jsonl');
+  fs.writeFileSync(path.join(dir, 'PROJECT_BRIEF.md'), '# b\n');
+  fs.writeFileSync(t, JSON.stringify({ message: { usage: { input_tokens: 10, cache_read_input_tokens: 230000 } } }) + '\n');
+  const o = run('prompt', { session_id: sid(), prompt: 'add the login page', transcript_path: t, cwd: dir }, { LEANFLOW_HOME: home });
+  assert.strictEqual(o.decision, 'block');
+  assert.match(o.reason, /Nothing is lost/);
+  assert.match(o.reason, /PROJECT_BRIEF\.md loads there automatically/);
+  assert.strictEqual(fs.readFileSync(path.join(home, 'last-prompt.txt'), 'utf8'), 'add the login page');
+});
+
+test('sessions log records the LEANFLOW version', () => {
+  const home = tmp(), id = sid();
+  run('session-start', { session_id: id, cwd: tmp(), source: 'startup' }, { LEANFLOW_HOME: home });
+  const v = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '.claude-plugin', 'plugin.json'), 'utf8')).version;
+  assert.strictEqual(fs.readFileSync(path.join(home, 'sessions.log'), 'utf8').trim().split('\t')[3], v);
+});
+
+test('/leanflow:doctor and /leanflow:stats answer from the hook (no model tokens)', () => {
+  const home = tmp(), dir = tmp(), env = { LEANFLOW_HOME: home };
+  const d = run('prompt', { session_id: sid(), prompt: '[leanflow:doctor ]', cwd: dir }, env);
+  assert.strictEqual(d.decision, 'block');
+  assert.match(d.reason, /LEANFLOW doctor — version \d/);
+  assert.match(d.reason, /offload: auto/);
+  assert.match(d.reason, /no PROJECT_BRIEF\.md/);
+  const st = run('prompt', { session_id: sid(), prompt: '/leanflow:stats 7', cwd: dir }, env);
+  assert.strictEqual(st.decision, 'block');
+  assert.match(st.reason, /LEANFLOW stats — last 7 days/);
+});
+
+test('/leanflow:statusline on/off edits settings.json and never replaces another status line', () => {
+  const home = tmp(), cdir = tmp(), env = { LEANFLOW_HOME: home, LEANFLOW_CLAUDE_DIR: cdir };
+  const go = arg => run('prompt', { session_id: sid(), prompt: `[leanflow:statusline ${arg}]` }, env).reason;
+  fs.writeFileSync(path.join(cdir, 'settings.json'), JSON.stringify({ model: 'opus' }));
+  assert.match(go('on'), /status line on/);
+  const set = JSON.parse(fs.readFileSync(path.join(cdir, 'settings.json'), 'utf8'));
+  assert.strictEqual(set.model, 'opus');
+  assert.match(set.statusLine.command, /statusline\.js/);
+  assert.ok(fs.existsSync(path.join(home, 'statusline.js')));
+  assert.match(go('off'), /removed/);
+  fs.writeFileSync(path.join(cdir, 'settings.json'), JSON.stringify({ statusLine: { type: 'command', command: 'my-line' } }));
+  assert.match(go('on'), /did not replace/);
+});
+
+test('status line script prints the model and coloured chat size', () => {
+  const dir = tmp(), t = path.join(dir, 't.jsonl');
+  fs.writeFileSync(t, JSON.stringify({ message: { usage: { input_tokens: 5, cache_read_input_tokens: 130000 } } }) + '\n');
+  const r = spawnSync(process.execPath, [path.join(__dirname, '..', 'hooks', 'statusline.js')], { input: JSON.stringify({ transcript_path: t, model: { display_name: 'Opus' } }) });
+  assert.match(r.stdout.toString(), /Opus · \x1b\[33mLEANFLOW 130k\/200k/);
+});
+
+test('LEANFLOW_DISABLE=1 turns every hook off (used by the A/B test)', () => {
+  const dir = tmp(); fs.writeFileSync(path.join(dir, 'PROJECT_BRIEF.md'), '# b\n');
+  assert.strictEqual(run('session-start', { session_id: sid(), cwd: dir }, { LEANFLOW_DISABLE: '1' }), null);
+});
+
+test('bench --by version groups chats per LEANFLOW version', () => {
+  const home = tmp(), logs = tmp(), proj = path.join(logs, 'p'); fs.mkdirSync(proj);
+  fs.writeFileSync(path.join(home, 'sessions.log'), 'A\t2026-12-01T00:00:00Z\tclaude\t4.4.1\nB\t2026-12-01T00:00:00Z\tclaude\n');
+  const line = (sid, id, n) => [JSON.stringify({ type: 'user', sessionId: sid, timestamp: '2026-12-02T00:00:00Z', message: { content: 'hi' } }),
+    JSON.stringify({ type: 'assistant', sessionId: sid, timestamp: '2026-12-02T00:00:01Z', message: { id, usage: { input_tokens: n, output_tokens: 0 }, content: [] } })].join('\n');
+  fs.writeFileSync(path.join(proj, 'x.jsonl'), [line('A', 'm1', 1000), line('B', 'm2', 2000), line('C', 'm3', 3000)].join('\n'));
+  const { res } = require('../hooks/bench.js').measure({ root: logs, home, by: 'version' });
+  assert.deepStrictEqual(Object.keys(res).sort(), ['LEANFLOW off', 'v4.4.1', 'volder']);
+  assert.strictEqual(res['v4.4.1'].tokensPerMessage, 1000);
+});
+
+test('agents keep short descriptions (they are loaded into every call)', () => {
+  for (const f of fs.readdirSync(path.join(__dirname, '..', 'agents'))) {
+    const d = fs.readFileSync(path.join(__dirname, '..', 'agents', f), 'utf8').match(/^description: (.*)$/m)[1];
+    assert.ok(d.length <= 100, f + ' description is ' + d.length + ' chars');
+  }
 });

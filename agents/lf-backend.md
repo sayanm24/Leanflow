@@ -1,6 +1,6 @@
 ---
 name: lf-backend
-description: LEANFLOW Team backend builder. Use for APIs, endpoints, database schema and queries, auth, server code and webhooks.
+description: LEANFLOW: APIs, database, auth, server code, webhooks.
 tools: Read, Grep, Glob, Edit, Write, Bash
 model: claude-sonnet-5-5
 ---

@@ -1,6 +1,6 @@
 ---
 name: lf-tester
-description: LEANFLOW Team tester. Use to run tests, builds, type checks and linters and report the result. Writes missing tests only when the assignment says so.
+description: LEANFLOW: runs tests, builds, type checks, linters; reports results.
 tools: Read, Grep, Glob, Bash, Write
 model: claude-haiku-5-5
 ---
