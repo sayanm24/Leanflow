@@ -3,9 +3,9 @@
 
 ## 4.5.0
 - **Benchmarks published:** README results and charts from LEANFLOW 4.4.1's measured logs: −91% tokens per message (8.42M → 775k), −65% average chat size, −81% slowest-reply time, −73% model calls per message, tool errors 2.5% → 1.5%. Full tables in `docs/BENCHMARKS.md`, charts in `docs/assets/`
-- **Codex CLI simplified:** `codex/install.js` now installs skills + `AGENTS.md` rules only, with no trust step. Re-running it removes LEANFLOW hook entries left by 4.4.x and older, and keeps your own
+- **Claude only:** LEANFLOW is now built just for Claude Code and the Claude app. Codex support (`codex/`) and the `templates/AGENTS.md` file for other AI tools are removed
 - **README rewritten:** results first, two workflow diagrams, full feature list, settings table
-- 48 tests
+- 46 tests
 
 ## 4.4.1
 Aimed at the two leaks the 4.4.0 logs showed (more model calls per message, big output still entering the chat) and at proof.

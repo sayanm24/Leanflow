@@ -2,17 +2,16 @@
 
 # LEANFLOW ⚡
 
-**Same quality, less time, fewer tokens, for Claude, Claude Code and Codex.**
+**Same quality, less time, fewer tokens, for Claude and Claude Code.**
 
 [![test](https://github.com/sayanm24/Leanflow/actions/workflows/test.yml/badge.svg)](https://github.com/sayanm24/Leanflow/actions/workflows/test.yml)
 ![version](https://img.shields.io/badge/version-4.5.0-blue)
 ![license](https://img.shields.io/badge/license-MIT-green)
 ![Claude app](https://img.shields.io/badge/Claude-app%20plugin-orange)
 ![Claude Code](https://img.shields.io/badge/Claude%20Code-plugin-purple)
-![Codex](https://img.shields.io/badge/Codex%20CLI-skills%20%2B%20AGENTS.md-black)
 ![platforms](https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-tested-lightgrey)
 
-[Results](#results) · [Quickstart](#quickstart) · [Features](#features) · [How it works](#how-it-works) · [Benchmarks](#benchmarks) · [Team](#leanflow-team-claude-code) · [Commands](#commands) · [Codex](#codex-cli) · [Roadmap](#roadmap)
+[Results](#results) · [Quickstart](#quickstart) · [Features](#features) · [How it works](#how-it-works) · [Benchmarks](#benchmarks) · [Team](#leanflow-team-claude-code) · [Commands](#commands) · [Roadmap](#roadmap)
 
 </div>
 
@@ -41,15 +40,6 @@ Restart Claude Code. That's it: LEANFLOW runs automatically.
 
 **Claude app:** download `leanflow.plugin` from [Releases](https://github.com/sayanm24/Leanflow/releases), open it in a chat, and press **Install**.
 
-**Codex CLI**
-```
-git clone https://github.com/sayanm24/Leanflow
-node Leanflow/codex/install.js --global
-```
-LEANFLOW now loads in every Codex chat. For one project only, use `node Leanflow/codex/install.js path/to/your-project`.
-
-**Any other AI tool:** copy [`templates/AGENTS.md`](templates/AGENTS.md) into your project root.
-
 ## Why LEANFLOW?
 In a long AI chat, most of the cost isn't your questions. It's the whole conversation being re-processed on every message, unchanged files being re-read, and whole files being rewritten for one-line changes. LEANFLOW removes exactly that waste and keeps every chat small, so each message stays cheap and fast.
 
@@ -72,7 +62,7 @@ In a long AI chat, most of the cost isn't your questions. It's the whole convers
 | 👥 | **LEANFLOW Team** | 11 specialist agents on Claude 5.5 for heavy tasks, each on the cheapest capable model |
 | 📊 | **Built-in stats** | `/leanflow:stats`, `/leanflow:doctor`, `/leanflow:statusline`: measured numbers that cost no model tokens |
 | 🧪 | **A/B quality test** | `scripts/ab.js` checks that token savings never cost quality |
-| 🌍 | **Portable** | Claude app, Claude Code, Codex CLI, and an `AGENTS.md` template for any other AI |
+| 🌍 | **Claude everywhere** | Claude Code (full LEANFLOW) and the Claude app (skills) from one plugin |
 
 ## How it works
 The main workflow:
@@ -216,24 +206,11 @@ A token-aware dev team: the main chat plans and checks, and 11 specialist agents
 | `LEANFLOW_STEP_NUDGE` | `15` | Steps before the batch reminder (subagents: 2×) |
 | `LEANFLOW_TEAM_MAX` | `400k` | Team task budget for the budget guard |
 
-## Codex CLI
-`codex/install.js` sets LEANFLOW up in one step: `--global` for every chat, or a project path for one project. It's safe to re-run and never overwrites your own files.
-
-| Installs | `--global` | Project |
-|---|---|---|
-| Skills | from the LEANFLOW plugin | `.agents/skills/leanflow*` |
-| Always-on rules (marked section) | `~/.codex/AGENTS.md` | `AGENTS.md` |
-
-`AGENTS.md` rules always load, so LEANFLOW runs automatically in every Codex chat. Re-run the installer after updating LEANFLOW. Upgrading from 4.4.x? The installer also tidies away files from older versions.
-
-## Use with any AI
-| Tool | How |
+## Where it runs
+| Claude product | What you get |
 |---|---|
-| Claude Code | Plugin (full LEANFLOW: size control, guards, offload, team, stats) |
-| Claude app | Plugin (skills) |
-| Codex CLI | `codex/install.js`: skills + AGENTS.md |
-| Cursor, Copilot, others | Copy `templates/AGENTS.md` to `AGENTS.md` |
-| Gemini CLI | Copy `templates/AGENTS.md` to `GEMINI.md` |
+| Claude Code | Full LEANFLOW: size control, guards, offload, team, stats |
+| Claude app | Skills: no-waste rules, brief, handoff, adaptive depth |
 
 ### Dev tools
 ```
@@ -251,16 +228,13 @@ skills/           leanflow · leanflow-brief · leanflow-handoff
 agents/           11 LEANFLOW Team agents
 commands/         stats · doctor · statusline · team
 hooks/            core scripts: size control, guards, offload, team, stats, status line
-codex/            install.js (skills + AGENTS.md)
-templates/        AGENTS.md for other AI tools
 examples/         sample PROJECT_BRIEF.md
 scripts/          ab.js · bench.js · validate.js · measure.js
 docs/             BENCHMARKS.md · MEASUREMENTS.md · TEAM.md · assets/
-test/             48 tests (node:test, CI on Windows, macOS and Linux)
+test/             46 tests (node:test, CI on Windows, macOS and Linux)
 ```
 
 ## Roadmap
-- [x] Codex CLI support
 - [x] Automatic chat-size control
 - [x] Output offload and log trimming
 - [x] LEANFLOW Team (11 agents)

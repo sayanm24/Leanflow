@@ -4,4 +4,4 @@
 3. Run `node scripts/validate.js` and `node --test test/hook.test.js`. Both must pass.
 4. Open a pull request saying what it changes and why it saves tokens or time.
 
-Adapters for Cursor and Cline are especially welcome. See the roadmap in the README.
+Ideas for Claude Code and the Claude app are especially welcome. See the roadmap in the README.

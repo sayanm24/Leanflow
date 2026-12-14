@@ -70,38 +70,6 @@ test('bad input never blocks', () => {
   assert.strictEqual(run('pre-read', '{not json'), null);
 });
 
-// ---------- Codex (skills + AGENTS.md, no hooks) ----------
-test('codex: installer is idempotent, keeps user files, removes old LEANFLOW hooks', () => {
-  const dir = tmp();
-  fs.mkdirSync(path.join(dir, '.codex', 'leanflow'), { recursive: true });
-  fs.writeFileSync(path.join(dir, '.codex', 'hooks.json'), JSON.stringify({ hooks: {
-    Stop: [{ hooks: [{ type: 'command', command: 'echo mine' }] }],
-    PreToolUse: [{ hooks: [{ type: 'command', command: 'node .codex/leanflow/leanflow-hook.js pre-bash codex' }] }] } }));
-  fs.writeFileSync(path.join(dir, 'AGENTS.md'), '# My rules\n');
-  const inst = path.join(__dirname, '..', 'codex', 'install.js');
-  for (let k = 0; k < 2; k++) assert.strictEqual(spawnSync(process.execPath, [inst, dir]).status, 0);
-  const cfg = JSON.parse(fs.readFileSync(path.join(dir, '.codex', 'hooks.json'), 'utf8'));
-  assert.strictEqual(cfg.hooks.Stop.length, 1);
-  assert.strictEqual(cfg.hooks.PreToolUse, undefined);
-  assert.ok(!fs.existsSync(path.join(dir, '.codex', 'leanflow')));
-  const agents = fs.readFileSync(path.join(dir, 'AGENTS.md'), 'utf8');
-  assert.match(agents, /# My rules/);
-  assert.strictEqual(agents.split('LEANFLOW:start').length - 1, 1);
-  assert.ok(fs.existsSync(path.join(dir, '.agents', 'skills', 'leanflow', 'SKILL.md')));
-});
-
-test('codex: --global installs rules into CODEX_HOME, idempotent, adds no hooks', () => {
-  const home = tmp();
-  fs.writeFileSync(path.join(home, 'AGENTS.md'), '# Global rules\n');
-  const inst = path.join(__dirname, '..', 'codex', 'install.js');
-  for (let k = 0; k < 2; k++) assert.strictEqual(spawnSync(process.execPath, [inst, '--global'], { env: { ...process.env, CODEX_HOME: home } }).status, 0);
-  assert.ok(!fs.existsSync(path.join(home, 'hooks.json')));
-  const agents = fs.readFileSync(path.join(home, 'AGENTS.md'), 'utf8');
-  assert.match(agents, /# Global rules/);
-  assert.strictEqual(agents.split('LEANFLOW:start').length - 1, 1);
-  assert.ok(!fs.existsSync(path.join(home, '.agents')));
-});
-
 // Context-size checks (v4.3.1)
 const transcript = tokens => {
   const p = path.join(tmp(), 't.jsonl');
