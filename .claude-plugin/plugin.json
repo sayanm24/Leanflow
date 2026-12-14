@@ -1,7 +1,7 @@
 {
   "name": "leanflow",
-  "version": "4.4.1",
-  "description": "LEANFLOW: same quality, less time and fewer tokens. Automatic chat-size control, project brief, handoff, re-read guards, optional output offload, and an optional token-aware agent team.",
+  "version": "4.5.0",
+  "description": "LEANFLOW: same quality, less time and fewer tokens. Automatic chat-size control, project brief, handoff, re-read guard, output offload, built-in stats and an optional token-aware agent team.",
   "author": {
     "name": "Sayan Mahata"
   },

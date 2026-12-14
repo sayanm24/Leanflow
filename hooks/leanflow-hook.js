@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// LEANFLOW hook for Claude Code and Codex CLI.
-// Usage: node leanflow-hook.js <mode> [claude|codex]
+// LEANFLOW for Claude Code.
+// Usage: node leanflow-hook.js <mode>
 // Modes: session-start | prompt | pre-read (Read tool) | pre-bash (shell reads + offload) | post-tool (output size, step counter, team log) | reset (after compaction) | summarize (offload wrapper)
 // Never blocks Claude on its own errors: any failure exits 0 (allow).
 const fs = require('fs'), path = require('path'), os = require('os');
@@ -200,7 +200,7 @@ function run(input) {
     process.exit(0);
   }
 
-  // Reads through shell commands (cat, sed -n, head...) in Claude Code's Bash tool and Codex: guard those too.
+  // Reads through shell commands (cat, sed -n, head...) in Claude Code's Bash tool: guard those too.
   if (mode === 'pre-bash') {
     const read = parseRead(input.tool_input, input.cwd || process.cwd());
     if (!read) {

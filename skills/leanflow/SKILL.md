@@ -21,7 +21,7 @@ Every message re-reads the whole chat, so anything read into it is paid for agai
 - Read directly only when you already know the exact file and lines, or it's one small file.
 - After a subagent answers, read just the lines you will edit.
 - Trim command output: `| tail -40`, `grep`, `--quiet`, or write big output to a file and show a summary. Never print whole logs or data dumps into the chat.
-- LEANFLOW hooks flag outputs over ~5k characters, or save them to `.leanflow/out/` (search that file, never print it whole). At ~120k tokens they ask for a brief checkpoint at the end of the reply. At ~200k they pause the chat until /compact.
+- LEANFLOW flags outputs over ~5k characters, or save them to `.leanflow/out/` (search that file, never print it whole). At ~120k tokens they ask for a brief checkpoint at the end of the reply. At ~200k they pause the chat until /compact.
 - Step reminders (repeated calls, many steps) mean: use results you already have and batch independent calls in one turn. They never mean stop or cut corners: finish the task properly.
 - When LEANFLOW reports a large context, finish the current task, update the brief, and tell the user to run /compact (or /clear and paste the summary).
 

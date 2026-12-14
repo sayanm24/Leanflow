@@ -70,68 +70,32 @@ test('bad input never blocks', () => {
   assert.strictEqual(run('pre-read', '{not json'), null);
 });
 
-// ---------- Codex ----------
-const runC = (mode, input) => run(mode, input, {}, 'codex');
-
-test('codex: shell read guard on cat, allows repeat, allows after change', () => {
-  const dir = tmp(), f = path.join(dir, 'main.ts'), s = sid(); fs.writeFileSync(f, 'one');
-  const input = { session_id: s, cwd: dir, tool_name: 'Bash', tool_input: { command: 'cat main.ts' } };
-  assert.strictEqual(runC('pre-bash', input), null);
-  assert.strictEqual(runC('pre-bash', input).hookSpecificOutput.permissionDecision, 'deny');
-  assert.strictEqual(runC('pre-bash', input), null);
-  fs.writeFileSync(f, 'two'); fs.utimesSync(f, new Date(), new Date(Date.now() + 5000));
-  assert.strictEqual(runC('pre-bash', input), null);
-});
-
-test('codex: bash -lc array form and sed -n ranges', () => {
-  const dir = tmp(), f = path.join(dir, 'a.rs'), s = sid(); fs.writeFileSync(f, 'x');
-  const i1 = { session_id: s, cwd: dir, tool_input: { command: ['bash', '-lc', "sed -n '1,40p' a.rs"] } };
-  runC('pre-bash', i1);
-  assert.strictEqual(runC('pre-bash', i1).hookSpecificOutput.permissionDecision, 'deny');
-  const i2 = { session_id: s, cwd: dir, tool_input: { command: ['bash', '-lc', "sed -n '41,80p' a.rs"] } };
-  assert.strictEqual(runC('pre-bash', i2), null);               // different range = new read
-});
-
-test('codex: non-read and complex commands are never blocked', () => {
-  const dir = tmp(), s = sid(); fs.writeFileSync(path.join(dir, 'f.txt'), 'x');
-  for (const command of ['npm test', 'cat f.txt | grep x', 'sed -i s/x/y/ f.txt', 'tail -f f.txt', 'cat missing.txt'])
-    for (let k = 0; k < 2; k++) assert.strictEqual(runC('pre-bash', { session_id: s, cwd: dir, tool_input: { command } }), null, command);
-});
-
-test('codex: reset after compaction forgets reads', () => {
-  const dir = tmp(), s = sid(); fs.writeFileSync(path.join(dir, 'g.txt'), 'x');
-  const input = { session_id: s, cwd: dir, tool_input: { command: 'cat g.txt' } };
-  runC('pre-bash', input); runC('reset', { session_id: s });
-  assert.strictEqual(runC('pre-bash', input), null);
-});
-
-test('codex: installer is idempotent and keeps user hooks', () => {
+// ---------- Codex (skills + AGENTS.md, no hooks) ----------
+test('codex: installer is idempotent, keeps user files, removes old LEANFLOW hooks', () => {
   const dir = tmp();
-  fs.mkdirSync(path.join(dir, '.codex'));
-  fs.writeFileSync(path.join(dir, '.codex', 'hooks.json'), JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: 'command', command: 'echo mine' }] }] } }));
+  fs.mkdirSync(path.join(dir, '.codex', 'leanflow'), { recursive: true });
+  fs.writeFileSync(path.join(dir, '.codex', 'hooks.json'), JSON.stringify({ hooks: {
+    Stop: [{ hooks: [{ type: 'command', command: 'echo mine' }] }],
+    PreToolUse: [{ hooks: [{ type: 'command', command: 'node .codex/leanflow/leanflow-hook.js pre-bash codex' }] }] } }));
   fs.writeFileSync(path.join(dir, 'AGENTS.md'), '# My rules\n');
   const inst = path.join(__dirname, '..', 'codex', 'install.js');
   for (let k = 0; k < 2; k++) assert.strictEqual(spawnSync(process.execPath, [inst, dir]).status, 0);
   const cfg = JSON.parse(fs.readFileSync(path.join(dir, '.codex', 'hooks.json'), 'utf8'));
   assert.strictEqual(cfg.hooks.Stop.length, 1);
-  assert.strictEqual(cfg.hooks.PreToolUse.length, 1);
+  assert.strictEqual(cfg.hooks.PreToolUse, undefined);
+  assert.ok(!fs.existsSync(path.join(dir, '.codex', 'leanflow')));
   const agents = fs.readFileSync(path.join(dir, 'AGENTS.md'), 'utf8');
   assert.match(agents, /# My rules/);
   assert.strictEqual(agents.split('LEANFLOW:start').length - 1, 1);
   assert.ok(fs.existsSync(path.join(dir, '.agents', 'skills', 'leanflow', 'SKILL.md')));
 });
 
-test('codex: --global installs into CODEX_HOME, idempotent, keeps user files', () => {
+test('codex: --global installs rules into CODEX_HOME, idempotent, adds no hooks', () => {
   const home = tmp();
-  fs.writeFileSync(path.join(home, 'hooks.json'), JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: 'command', command: 'echo mine' }] }] } }));
   fs.writeFileSync(path.join(home, 'AGENTS.md'), '# Global rules\n');
   const inst = path.join(__dirname, '..', 'codex', 'install.js');
   for (let k = 0; k < 2; k++) assert.strictEqual(spawnSync(process.execPath, [inst, '--global'], { env: { ...process.env, CODEX_HOME: home } }).status, 0);
-  const cfg = JSON.parse(fs.readFileSync(path.join(home, 'hooks.json'), 'utf8'));
-  assert.strictEqual(cfg.hooks.Stop.length, 1);
-  assert.strictEqual(cfg.hooks.SessionStart.length, 1);
-  assert.match(JSON.stringify(cfg), /leanflow\/leanflow-hook\.js/);
-  assert.ok(fs.existsSync(path.join(home, 'leanflow', 'leanflow-hook.js')));
+  assert.ok(!fs.existsSync(path.join(home, 'hooks.json')));
   const agents = fs.readFileSync(path.join(home, 'AGENTS.md'), 'utf8');
   assert.match(agents, /# Global rules/);
   assert.strictEqual(agents.split('LEANFLOW:start').length - 1, 1);

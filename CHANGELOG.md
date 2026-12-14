@@ -1,6 +1,12 @@
 # Changelog
 > Version numbers jumped from 0.4.1 to 4.3.1 on purpose (author's choice); there are no 1.x–4.2 releases.
 
+## 4.5.0
+- **Benchmarks published:** README results and charts from LEANFLOW 4.4.1's measured logs: −91% tokens per message (8.42M → 775k), −65% average chat size, −81% slowest-reply time, −73% model calls per message, tool errors 2.5% → 1.5%. Full tables in `docs/BENCHMARKS.md`, charts in `docs/assets/`
+- **Codex CLI simplified:** `codex/install.js` now installs skills + `AGENTS.md` rules only, with no trust step. Re-running it removes LEANFLOW hook entries left by 4.4.x and older, and keeps your own
+- **README rewritten:** results first, two workflow diagrams, full feature list, settings table
+- 48 tests
+
 ## 4.4.1
 Aimed at the two leaks the 4.4.0 logs showed (more model calls per message, big output still entering the chat) and at proof.
 - **Step counter:** per message, main chat and each subagent counted apart. One reminder when calls repeat with nothing changed, one at 15 steps (subagents 30). Never blocks; `go deep` turns it off. `LEANFLOW_STEP_NUDGE`

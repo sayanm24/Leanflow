@@ -5,7 +5,7 @@
     {
       "name": "leanflow",
       "source": "./",
-      "description": "Same quality, less time and fewer tokens: no-waste rules, adaptive depth, project brief, auto handoff, and enforcement hooks."
+      "description": "Same quality, less time and fewer tokens: automatic chat-size control, project brief, auto handoff, output offload and built-in stats."
     }
   ]
 }
