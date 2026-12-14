@@ -1,0 +1,28 @@
+name: Update profile card
+
+# Tells sayanm24/sayanm24 to refresh the LEANFLOW card (version + savings) from this README.
+# Needs a repo secret PROFILE_TOKEN: fine-grained PAT with Contents: read & write on sayanm24/sayanm24.
+# Without it this job skips; the profile repo still syncs on its own every 6 hours.
+
+on:
+  push:
+    branches: [main]
+    paths: [README.md, .claude-plugin/plugin.json]
+  release:
+    types: [published]
+  workflow_dispatch:
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping profile repo
+        env:
+          TOKEN: ${{ secrets.PROFILE_TOKEN }}
+        run: |
+          [ -z "$TOKEN" ] && { echo "PROFILE_TOKEN not set, skipping (6-hourly sync still runs)"; exit 0; }
+          curl -fsS -X POST \
+            -H "Authorization: Bearer $TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            https://api.github.com/repos/sayanm24/sayanm24/dispatches \
+            -d '{"event_type":"leanflow-release"}'
