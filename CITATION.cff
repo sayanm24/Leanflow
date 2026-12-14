@@ -1,0 +1,15 @@
+cff-version: 1.2.0
+message: "If you use LEANFLOW, please cite it as below."
+title: "LEANFLOW: token-saving plugin for Claude Code and Claude"
+abstract: "Free, open-source Claude Code and Claude plugin that cuts token usage by 91% per message with automatic chat-size control, project briefs, auto handoff and output offload."
+type: software
+authors:
+  - family-names: Mahata
+    given-names: Sayan
+    alias: sayanm24
+version: 4.5.0
+date-released: 2026-12-15
+license: MIT
+repository-code: "https://github.com/sayanm24/Leanflow"
+url: "https://sayanm24.github.io/Leanflow/"
+keywords: [LEANFLOW, Claude Code, Claude plugin, token saving, context management]

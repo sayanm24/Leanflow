@@ -3,17 +3,21 @@
   "version": "4.5.0",
   "description": "LEANFLOW: same quality, less time and fewer tokens. Automatic chat-size control, project brief, handoff, re-read guard, output offload, built-in stats and an optional token-aware agent team.",
   "author": {
-    "name": "Sayan Mahata"
+    "name": "Sayan Mahata",
+    "url": "https://github.com/sayanm24"
   },
-  "homepage": "https://github.com/sayanm24",
+  "homepage": "https://sayanm24.github.io/Leanflow/",
   "license": "MIT",
   "keywords": [
+    "leanflow",
     "tokens",
-    "efficiency",
+    "token-saving",
+    "claude-code",
+    "context",
     "handoff",
     "workflow",
-    "context",
     "subagents",
     "team"
-  ]
+  ],
+  "repository": "https://github.com/sayanm24/Leanflow"
 }

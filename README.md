@@ -4,6 +4,8 @@
 
 **Same quality, less time, fewer tokens, for Claude and Claude Code.**
 
+Created by [Sayan Mahata](https://github.com/sayanm24) · [Website](https://sayanm24.github.io/Leanflow/)
+
 [![test](https://github.com/sayanm24/Leanflow/actions/workflows/test.yml/badge.svg)](https://github.com/sayanm24/Leanflow/actions/workflows/test.yml)
 ![version](https://img.shields.io/badge/version-4.5.0-blue)
 ![license](https://img.shields.io/badge/license-MIT-green)
@@ -16,6 +18,9 @@
 </div>
 
 ---
+
+## What is LEANFLOW?
+**LEANFLOW** is a free, open-source plugin for **Claude Code** and **Claude**, created by **Sayan Mahata**. It reduces Claude Code token usage by keeping every chat small and waste-free: automatic chat-size control, a project brief, auto handoff, a re-read guard, output offload and an optional agent team.
 
 ## Results
 
@@ -247,6 +252,11 @@ test/             46 tests (node:test, CI on Windows, macOS and Linux)
 
 ## Contributing
 PRs are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Author
+LEANFLOW is built and maintained by **Sayan Mahata**, a full-stack developer from Kolkata, India, and Co-founder & CTO of EUTOPIA VENTURES · [GitHub](https://github.com/sayanm24) · [LinkedIn](https://www.linkedin.com/in/sayan-mahata-3b8573425)
+
+If you use LEANFLOW in your work, please cite it (see [CITATION.cff](CITATION.cff)).
 
 ## License
 MIT © [Sayan Mahata](https://github.com/sayanm24)

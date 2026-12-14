@@ -5,7 +5,9 @@
 - **Benchmarks published:** README results and charts from LEANFLOW 4.4.1's measured logs: −91% tokens per message (8.42M → 775k), −65% average chat size, −81% slowest-reply time, −73% model calls per message, tool errors 2.5% → 1.5%. Full tables in `docs/BENCHMARKS.md`, charts in `docs/assets/`
 - **Claude only:** LEANFLOW is now built just for Claude Code and the Claude app. Codex support (`codex/`) and the `templates/AGENTS.md` file for other AI tools are removed
 - **README rewritten:** results first, two workflow diagrams, full feature list, settings table
-- 46 tests
+- **Security:** the offload wrapper now single-quotes the project and script paths (a folder name with `$(...)` or backticks can no longer run code), calls the summary through a shell function instead of `eval`, and auto-approve also honours Claude Code's managed (admin) settings, so a managed deny or ask rule always wins
+- **Website + discoverability:** landing page at sayanm24.github.io/Leanflow (structured data, FAQ, social card), `llms.txt`, `sitemap.xml`, `robots.txt`, `CITATION.cff`
+- 48 tests
 
 ## 4.4.1
 Aimed at the two leaks the 4.4.0 logs showed (more model calls per message, big output still entering the chat) and at proof.

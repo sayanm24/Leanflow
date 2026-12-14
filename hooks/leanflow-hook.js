@@ -283,7 +283,9 @@ function offloadMode(input) {
 function bashRules(cwd) {
   const dir = process.env.LEANFLOW_CLAUDE_DIR || path.join(os.homedir(), '.claude');
   const r = { allow: [], deny: [], ask: [] };
-  for (const f of [path.join(dir, 'settings.json'), path.join(dir, 'settings.local.json'), path.join(cwd, '.claude', 'settings.json'), path.join(cwd, '.claude', 'settings.local.json')]) {
+  const managed = process.env.LEANFLOW_MANAGED_SETTINGS || (process.platform === 'win32' ? 'C:\\ProgramData\\ClaudeCode\\managed-settings.json'
+    : process.platform === 'darwin' ? '/Library/Application Support/ClaudeCode/managed-settings.json' : '/etc/claude-code/managed-settings.json');
+  for (const f of [managed, path.join(dir, 'settings.json'), path.join(dir, 'settings.local.json'), path.join(cwd, '.claude', 'settings.json'), path.join(cwd, '.claude', 'settings.local.json')]) {
     try {
       const p = JSON.parse(fs.readFileSync(f, 'utf8')).permissions || {};
       for (const k of ['allow', 'deny', 'ask']) for (const x of p[k] || []) {
@@ -343,12 +345,13 @@ function wrapCommand(ti, cwd) {
   if (typeof cmd !== 'string' || !cmd.trim() || ti.run_in_background) return null;
   if (/LEANFLOW_WRAP|(^|\s)(>|>>|&>)\s*\S|&\s*$|\b(npm|pnpm|yarn|bun)\s+(run\s+)?(dev|start|serve)\b|\b(vite|next dev|nodemon|tail -f|watch)\b/.test(cmd)) return null;
   if (/^\s*(cd|export|source|\.|alias|unset)\b/.test(cmd) && !/[;&|]/.test(cmd)) return null; // shell-state commands stay unwrapped
-  const dir = path.join(cwd, '.leanflow', 'out').replace(/\\/g, '/');
-  const hook = __filename.replace(/\\/g, '/');
-  return `__lf_d="${dir}"; mkdir -p "$__lf_d"; [ -f "$__lf_d/../.gitignore" ] || printf '*\\n' > "$__lf_d/../.gitignore"; ` +
-    `__lf_f="$__lf_d/$(date +%Y%m%d-%H%M%S)-$$.txt"; __lf_s='node "${hook}" summarize "$__lf_f" ${OUT_MAX}'; ` +
-    `trap 'eval "$__lf_s"' EXIT; # LEANFLOW_WRAP\n{\n${cmd}\n} > "$__lf_f" 2>&1; __lf_ec=$?; ` +
-    `trap - EXIT; eval "$__lf_s"; (exit $__lf_ec)`;   // trap covers commands that call exit
+  const sq = v => "'" + String(v).replace(/'/g, "'\\''") + "'";   // single-quote for the shell: no $, `, or \" expansion
+  const dir = sq(path.join(cwd, '.leanflow', 'out').replace(/\\/g, '/'));
+  const hook = sq(__filename.replace(/\\/g, '/'));
+  return `__lf_d=${dir}; mkdir -p "$__lf_d"; [ -f "$__lf_d/../.gitignore" ] || printf '*\\n' > "$__lf_d/../.gitignore"; ` +
+    `__lf_f="$__lf_d/$(date +%Y%m%d-%H%M%S)-$$.txt"; __lf_sum() { node ${hook} summarize "$__lf_f" ${OUT_MAX}; }; ` +
+    `trap __lf_sum EXIT; # LEANFLOW_WRAP\n{\n${cmd}\n} > "$__lf_f" 2>&1; __lf_ec=$?; ` +
+    `trap - EXIT; __lf_sum; (exit $__lf_ec)`;   // trap covers commands that call exit
 }
 
 function summarizeFile(file, max) {

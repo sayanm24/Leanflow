@@ -4,7 +4,7 @@
 Token-saving workflow for Claude Code and the Claude app: no-waste rules, adaptive depth, PROJECT_BRIEF.md, auto handoff, plus automatic size control, guards and offload in Claude Code. MIT, github.com/sayanm24/Leanflow.
 
 ## How to run
-- Tests: `node scripts/validate.js && node --test test/hook.test.js` (46 tests, CI on Win/macOS/Linux)
+- Tests: `node scripts/validate.js && node --test test/hook.test.js` (48 tests, CI on Win/macOS/Linux)
 - Quality A/B: `node scripts/ab.js --runs 3` (needs `claude` on PATH; fails on any quality drop)
 - Install: Claude Code `/plugin marketplace add sayanm24/Leanflow`
 - Release: bump `.claude-plugin/plugin.json` + CHANGELOG, then `git tag vX.Y.Z && git push --tags` (release.yml publishes notes + leanflow.plugin). Or Actions > release > Run workflow (tag + optional commit; creates the tag).
@@ -12,6 +12,7 @@ Token-saving workflow for Claude Code and the Claude app: no-waste rules, adapti
 ## Key files
 - `hooks/leanflow-hook.js` — env LEANFLOW_MSG_LIMIT, _CTX_CHECKPOINT, _CTX_SOFT, _CTX_HARD, _STRICT (default on), _OUT_MAX, _OFFLOAD, _HOME; modes session-start | prompt | pre-read | pre-bash | post-tool | reset | summarize
 - `hooks/hooks.json` — Claude Code plugin hooks
+- `docs/index.html` (GitHub Pages site, /docs), `docs/og.png`, `llms.txt` (root + docs), `CITATION.cff`, sitemap/robots — SEO
 - `docs/BENCHMARKS.md` + `docs/assets/*.png` — published 4.4.1 results (charts made outside the repo)
 - `skills/` — leanflow, leanflow-brief, leanflow-handoff
 - `hooks/team.js` — team settings, /leanflow:team, classifier; `agents/lf-*.md` (11), `commands/team.md`
@@ -31,6 +32,7 @@ Token-saving workflow for Claude Code and the Claude app: no-waste rules, adapti
 - [x] v4.4.1 step counter, offload auto (default), gentler block, stats/doctor/statusline, team log + fallback, version tags, ab.js, short agent descriptions
 - [ ] Real-session tests: Claude Code
 - [x] v4.5.0 README benchmarks (4.4.1: −91% tokens/message), Claude-only (Codex + AGENTS.md template removed)
+- [x] v4.5.0 security fix (offload quoting, managed settings) + SEO site
 - [ ] Controlled A/B results (`ab.js --runs 3`)
 
 ## Next steps

@@ -8,6 +8,7 @@ const HOOK = path.join(__dirname, '..', 'hooks', 'leanflow-hook.js');
 process.env.LEANFLOW_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'lf-home-'));
 process.env.LEANFLOW_CLAUDE_MD = path.join(process.env.LEANFLOW_HOME, 'CLAUDE.md');
 process.env.LEANFLOW_CLAUDE_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'lf-claude-'));
+process.env.LEANFLOW_MANAGED_SETTINGS = path.join(process.env.LEANFLOW_CLAUDE_DIR, 'managed-settings.json');
 delete process.env.LEANFLOW_OFFLOAD; delete process.env.LEANFLOW_DISABLE;
 delete process.env.LEANFLOW_TEAM; delete process.env.LEANFLOW_STRICT;
 const run = (mode, input, env = {}, host = 'claude') => {
@@ -209,6 +210,25 @@ test('offload end to end: big output saved + summary, small output passes throug
   const small = spawnSync('bash', ['-c', wrap('echo hello # comment')], { cwd: dir, encoding: 'utf8' });
   assert.strictEqual(small.stdout, 'hello\n'); assert.strictEqual(small.status, 0);
   assert.strictEqual(fs.readdirSync(path.join(dir, '.leanflow', 'out')).length, 1, 'small output file removed');
+});
+
+// ---------- v4.5: security ----------
+test('offload: a folder name with shell syntax is never executed', { skip: !bashOk || process.platform === 'win32' }, () => {
+  const dir = path.join(tmp(), 'x$(touch PWNED)`touch PWNED2`"q\'s'); fs.mkdirSync(dir);
+  const cmd = run('pre-bash', { session_id: sid(), cwd: dir, tool_input: { command: 'echo safe' } }, { LEANFLOW_OFFLOAD: '1' }).hookSpecificOutput.updatedInput.command;
+  const r = spawnSync('bash', ['-c', cmd], { cwd: dir, encoding: 'utf8' });
+  assert.strictEqual(r.stdout, 'safe\n'); assert.strictEqual(r.status, 0);
+  assert.ok(!fs.existsSync(path.join(dir, 'PWNED')) && !fs.existsSync(path.join(dir, 'PWNED2')));
+  assert.ok(fs.existsSync(path.join(dir, '.leanflow', 'out')), 'output folder created at the literal path');
+});
+
+test('offload auto: a managed (admin) deny rule blocks auto-approve', () => {
+  const dir = tmp(); writeSettings(dir, { allow: ['Bash(npm test:*)'] });
+  const ok = run('pre-bash', { session_id: sid(), cwd: dir, tool_input: { command: 'npm test' } });
+  assert.strictEqual(ok.hookSpecificOutput.permissionDecision, 'allow');
+  fs.writeFileSync(process.env.LEANFLOW_MANAGED_SETTINGS, JSON.stringify({ permissions: { deny: ['Bash(npm test:*)'] } }));
+  try { assert.strictEqual(run('pre-bash', { session_id: sid(), cwd: dir, tool_input: { command: 'npm test' } }), null); }
+  finally { fs.unlinkSync(process.env.LEANFLOW_MANAGED_SETTINGS); }
 });
 
 // ---------- v4.4: team ----------
