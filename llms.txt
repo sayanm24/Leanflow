@@ -14,8 +14,6 @@ Use it to reduce Claude Code token usage, keep long chats small, and carry proje
 Not related to LeanFlow manufacturing or standard-work software, or to other projects named lean-flow.
 
 ## Links
-- [Website](https://sayanm24.github.io/Leanflow/)
-- [Guide: how to reduce Claude Code token usage](https://sayanm24.github.io/Leanflow/reduce-claude-code-token-usage.html)
 - [GitHub repository](https://github.com/sayanm24/Leanflow)
 - [Benchmarks](https://github.com/sayanm24/Leanflow/blob/main/docs/BENCHMARKS.md)
 - [Author: Sayan Mahata](https://github.com/sayanm24)

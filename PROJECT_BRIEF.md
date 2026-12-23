@@ -12,7 +12,7 @@ Token-saving workflow for Claude Code and the Claude app: no-waste rules, adapti
 ## Key files
 - `hooks/leanflow-hook.js` — env LEANFLOW_MSG_LIMIT, _CTX_CHECKPOINT, _CTX_SOFT, _CTX_HARD, _STRICT (default on), _OUT_MAX, _OFFLOAD, _HOME; modes session-start | prompt | pre-read | pre-bash | post-tool | reset | summarize
 - `hooks/hooks.json` — Claude Code plugin hooks
-- `docs/index.html` (GitHub Pages site, /docs), `docs/og.png`, `llms.txt` (root + docs), `CITATION.cff`, sitemap/robots — SEO
+- `llms.txt`, `CITATION.cff`, `.claude-plugin/icon.png` + manifest keywords — discoverability (no website, by choice)
 - `docs/BENCHMARKS.md` + `docs/assets/*.png` — published 4.4.1 results (charts made outside the repo)
 - `skills/` — leanflow, leanflow-brief, leanflow-handoff
 - `hooks/team.js` — team settings, /leanflow:team, classifier; `agents/lf-*.md` (11), `commands/team.md`
@@ -33,12 +33,12 @@ Token-saving workflow for Claude Code and the Claude app: no-waste rules, adapti
 - [ ] Real-session tests: Claude Code
 - [x] v4.5.0 README benchmarks (4.4.1: −91% tokens/message), Claude-only (Codex + AGENTS.md template removed)
 - [x] v4.5.0 security fix (offload quoting, managed settings) + SEO site
-- [x] SEO fix 24 Dec: guide page, icon, metadata, IndexNow workflow (`indexnow.yml`, key file in docs/)
-- [ ] GitHub Pages is OFF (site 404 since 15 Dec): Settings > Pages > main, /docs; then Search Console + sitemap
+- [x] 24 Dec: icon, manifest metadata; website removed (Sayan does not want a site)
+- [ ] Unpublish GitHub Pages in repo Settings > Pages
 - [ ] Controlled A/B results (`ab.js --runs 3`)
 
 ## Next steps
-1. Turn on Pages, add About description/website/topics, submit sitemap in Search Console + Bing Webmaster Tools
+1. Fill the GitHub About box (description + topics, no website)
 2. Run `node scripts/ab.js --runs 3` → put the table in README (rating proof)
 3. Use it a week, then `/leanflow:stats 7`; check calls per message fell from 7.9
 4. Marketplace: validate passes with no findings; submit at claude.ai/directory/manage (Plugin bundle)

@@ -4,7 +4,7 @@
 
 **Same quality, less time, fewer tokens, for Claude and Claude Code.**
 
-Created by [Sayan Mahata](https://github.com/sayanm24) · [Website](https://sayanm24.github.io/Leanflow/) · [Token usage guide](https://sayanm24.github.io/Leanflow/reduce-claude-code-token-usage.html)
+Created by [Sayan Mahata](https://github.com/sayanm24)
 
 [![test](https://github.com/sayanm24/Leanflow/actions/workflows/test.yml/badge.svg)](https://github.com/sayanm24/Leanflow/actions/workflows/test.yml)
 ![version](https://img.shields.io/badge/version-4.5.0-blue)

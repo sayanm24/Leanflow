@@ -2,7 +2,8 @@
 > Version numbers jumped from 0.4.1 to 4.3.1 on purpose (author's choice); there are no 1.x–4.2 releases.
 
 ## Unreleased
-- **Discoverability:** new guide page (`docs/reduce-claude-code-token-usage.html`), "not the manufacturing LeanFlow" note in the FAQ, structured data and `llms.txt`, plugin icon, fuller marketplace metadata, and a workflow that tells Bing (IndexNow) when the site changes
+- **Removed:** the website (GitHub Pages files and links). LEANFLOW lives on GitHub only
+- **Discoverability:** plugin icon, fuller plugin and marketplace metadata, and a "not the manufacturing LeanFlow" note in `llms.txt`
 
 ## 4.5.0
 - **Benchmarks published:** README results and charts from LEANFLOW 4.4.1's measured logs: −91% tokens per message (8.42M → 775k), −65% average chat size, −81% slowest-reply time, −73% model calls per message, tool errors 2.5% → 1.5%. Full tables in `docs/BENCHMARKS.md`, charts in `docs/assets/`

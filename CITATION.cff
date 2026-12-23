@@ -11,5 +11,4 @@ version: 4.5.0
 date-released: 2026-12-15
 license: MIT
 repository-code: "https://github.com/sayanm24/Leanflow"
-url: "https://sayanm24.github.io/Leanflow/"
 keywords: [LEANFLOW, Claude Code, Claude plugin, token saving, context management]
