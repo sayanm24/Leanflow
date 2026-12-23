@@ -1,0 +1,18 @@
+name: indexnow
+# Tells Bing and other IndexNow search engines when the website changes.
+on:
+  workflow_run:
+    workflows: [pages-build-deployment]
+    types: [completed]
+  workflow_dispatch:
+permissions: {}
+jobs:
+  ping:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Submit pages
+        run: |
+          curl -sS --fail-with-body -X POST https://api.indexnow.org/indexnow \
+            -H 'Content-Type: application/json; charset=utf-8' \
+            -d '{"host":"sayanm24.github.io","key":"51b521e6c83449cc835a3c8d7541e25e","keyLocation":"https://sayanm24.github.io/Leanflow/51b521e6c83449cc835a3c8d7541e25e.txt","urlList":["https://sayanm24.github.io/Leanflow/","https://sayanm24.github.io/Leanflow/reduce-claude-code-token-usage.html"]}'

@@ -33,13 +33,15 @@ Token-saving workflow for Claude Code and the Claude app: no-waste rules, adapti
 - [ ] Real-session tests: Claude Code
 - [x] v4.5.0 README benchmarks (4.4.1: −91% tokens/message), Claude-only (Codex + AGENTS.md template removed)
 - [x] v4.5.0 security fix (offload quoting, managed settings) + SEO site
+- [x] SEO fix 24 Dec: guide page, icon, metadata, IndexNow workflow (`indexnow.yml`, key file in docs/)
+- [ ] GitHub Pages is OFF (site 404 since 15 Dec): Settings > Pages > main, /docs; then Search Console + sitemap
 - [ ] Controlled A/B results (`ab.js --runs 3`)
 
 ## Next steps
-1. Release v4.5.0 (Actions > release > Run workflow, tag v4.5.0); update in Claude Code
+1. Turn on Pages, add About description/website/topics, submit sitemap in Search Console + Bing Webmaster Tools
 2. Run `node scripts/ab.js --runs 3` → put the table in README (rating proof)
 3. Use it a week, then `/leanflow:stats 7`; check calls per message fell from 7.9
-4. Marketplace: `claude plugin validate`, demo GIF, submit
+4. Marketplace: validate passes with no findings; submit at claude.ai/directory/manage (Plugin bundle)
 
 ## Gotchas
 - Commits authored as Sayan, no Claude co-author trailer

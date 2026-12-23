@@ -1,11 +1,37 @@
 {
   "name": "leanflow",
-  "owner": { "name": "Sayan Mahata" },
+  "owner": {
+    "name": "Sayan Mahata"
+  },
   "plugins": [
     {
       "name": "leanflow",
       "source": "./",
-      "description": "Same quality, less time and fewer tokens: automatic chat-size control, project brief, auto handoff, output offload and built-in stats."
+      "description": "Reduce Claude Code token usage. LEANFLOW keeps chats small with automatic size control, a project brief, auto handoff, a re-read guard, output offload, built-in stats and an optional agent team.",
+      "author": {
+        "name": "Sayan Mahata",
+        "url": "https://github.com/sayanm24"
+      },
+      "homepage": "https://sayanm24.github.io/Leanflow/",
+      "repository": "https://github.com/sayanm24/Leanflow",
+      "license": "MIT",
+      "category": "productivity",
+      "keywords": [
+        "leanflow",
+        "token-saver",
+        "token-usage",
+        "reduce-tokens",
+        "save-tokens",
+        "claude-code",
+        "context-management",
+        "cost",
+        "handoff",
+        "subagents",
+        "workflow"
+      ]
     }
-  ]
+  ],
+  "metadata": {
+    "description": "LEANFLOW by Sayan Mahata: reduce Claude Code token usage."
+  }
 }
